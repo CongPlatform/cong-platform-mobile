@@ -1,7 +1,9 @@
+import type { ScrollViewInstance, TextInputInstance, ViewInstance } from "react-native";
+import { useKeyboardScroll } from "@/hooks/useKeyboardScroll";
 import FontAwesome from "@react-native-vector-icons/fontawesome";
-import MaterialIcons from "@react-native-vector-icons/material-icons";
+import MaterialIcons from "@/components/ui/CongIcon";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Alert,
   Image,
@@ -22,21 +24,19 @@ import { ApiError } from "@/services/api";
 import { useAuthentication } from "@/hooks/useAuthentication";
 
 
-// =========================================================
-// TIPOS
-// =========================================================
-
 type LoginFormData = {
   email: string;
   password: string;
 };
 
-// =========================================================
-// COMPONENTE
-// =========================================================
 
+// Entrada na conta e acesso à recuperação de senha.
 export default function Login() {
   const { signIn } = useAuthentication();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const { onInputFocus, onScroll } = useKeyboardScroll(scrollRef);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
   const [formData, setFormData] =
     useState<LoginFormData>({
       email: "",
@@ -55,10 +55,8 @@ export default function Login() {
   const [loginError, setLoginError] =
     useState("");
 
-  // =======================================================
-  // LOGIN
-  // =======================================================
 
+  // Valida o formulário e envia as credenciais à API.
   async function handleLogin() {
     if (isLoggingIn) {
       return;
@@ -70,21 +68,22 @@ export default function Login() {
 
     const password = formData.password;
 
-    // -----------------------------------------------------
-    // VALIDAÇÃO
-    // -----------------------------------------------------
 
     if (!email) {
-      setLoginError(
-        "Informe seu e-mail.",
-      );
+      setLoginError("Informe seu e-mail.");
+      emailRef.current?.focus();
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      setLoginError("Digite um e-mail válido, como nome@exemplo.com.");
+      emailRef.current?.focus();
       return;
     }
 
     if (!password) {
-      setLoginError(
-        "Informe sua senha.",
-      );
+      setLoginError("Informe sua senha.");
+      passwordRef.current?.focus();
       return;
     }
 
@@ -112,7 +111,7 @@ export default function Login() {
           break;
 
         case "completed":
-          router.replace("/(tabs)/community");
+          router.replace("/(tabs)/home");
           break;
       }
     } catch (error) {
@@ -121,9 +120,6 @@ export default function Login() {
         error,
       );
 
-      // ---------------------------------------------------
-      // ERRO DESCONHECIDO
-      // ---------------------------------------------------
 
       if (!(error instanceof ApiError)) {
         setLoginError(
@@ -132,9 +128,6 @@ export default function Login() {
         return;
       }
 
-      // ---------------------------------------------------
-      // SEM CONEXÃO COM O BACKEND
-      // ---------------------------------------------------
 
       if (error.status === 0) {
         setLoginError(
@@ -143,9 +136,6 @@ export default function Login() {
         return;
       }
 
-      // ---------------------------------------------------
-      // CREDENCIAIS INCORRETAS
-      // ---------------------------------------------------
 
       if (error.status === 401) {
         setLoginError(
@@ -154,9 +144,6 @@ export default function Login() {
         return;
       }
 
-      // ---------------------------------------------------
-      // CONTA SEM PERMISSÃO
-      // ---------------------------------------------------
 
       if (error.status === 403) {
         setLoginError(
@@ -165,9 +152,6 @@ export default function Login() {
         return;
       }
 
-      // ---------------------------------------------------
-      // MUITAS TENTATIVAS
-      // ---------------------------------------------------
 
       if (error.status === 429) {
         setLoginError(
@@ -176,37 +160,31 @@ export default function Login() {
         return;
       }
 
-      // ---------------------------------------------------
-      // OUTROS ERROS DA API
-      // ---------------------------------------------------
 
       setLoginError(
         error.message ||
-          "Não foi possível entrar. Tente novamente.",
+        "Não foi possível entrar. Tente novamente.",
       );
     } finally {
       setIsLoggingIn(false);
     }
   }
 
-  // =======================================================
-  // NAVEGAÇÃO
-  // =======================================================
 
+  // Abre a tela de cadastro.
   function handleSignup() {
     router.push("/register/Register");
   }
 
+  // Abre a recuperação de senha.
   function handleForgotPassword() {
     router.push(
       "/recoverpassword/Recoverpassword",
     );
   }
 
-  // =======================================================
-  // LOGIN SOCIAL
-  // =======================================================
 
+  // Informa que a entrada com GitHub ainda não está disponível.
   function handleGithubLogin() {
     Alert.alert(
       "Login com GitHub",
@@ -214,6 +192,7 @@ export default function Login() {
     );
   }
 
+  // Informa que a entrada com Google ainda não está disponível.
   function handleGoogleLogin() {
     Alert.alert(
       "Login com Google",
@@ -221,9 +200,6 @@ export default function Login() {
     );
   }
 
-  // =======================================================
-  // RENDER
-  // =======================================================
 
   return (
     <SafeAreaView style={styles.container}>
@@ -232,17 +208,19 @@ export default function Login() {
         behavior={
           Platform.OS === "ios"
             ? "padding"
-            : undefined
+            : "height"
         }
       >
         <ScrollView
+          ref={scrollRef}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
           showsVerticalScrollIndicator={false}
         >
-          {/* ==================================================
-              MASCOTE
-          ================================================== */}
 
           <View style={styles.mascotArea}>
             <View style={styles.mascotGlow} />
@@ -257,9 +235,6 @@ export default function Login() {
             />
           </View>
 
-          {/* ==================================================
-              BOAS-VINDAS
-          ================================================== */}
 
           <View style={styles.welcome}>
             <Text style={styles.eyebrow}>
@@ -302,9 +277,6 @@ export default function Login() {
             </View>
           </View>
 
-          {/* ==================================================
-              CARD DE LOGIN
-          ================================================== */}
 
           <View style={styles.card}>
             <View style={styles.cardHeader}>
@@ -330,9 +302,6 @@ export default function Login() {
               </Text>
             </View>
 
-            {/* ==================================================
-                E-MAIL
-            ================================================== */}
 
             <View
               style={styles.fieldContainer}
@@ -353,8 +322,13 @@ export default function Login() {
                 </View>
 
                 <TextInput
+                  onFocus={onInputFocus}
+                  multiline={false}
+                  textAlignVertical="center"
+                  ref={emailRef}
                   style={styles.input}
                   placeholder="nome@exemplo.com"
+                  maxFontSizeMultiplier={1.2}
                   placeholderTextColor={
                     Colors.gray500
                   }
@@ -376,15 +350,14 @@ export default function Login() {
                   autoCorrect={false}
                   autoComplete="email"
                   textContentType="emailAddress"
+                  returnKeyType="next"
+                  onSubmitEditing={() => passwordRef.current?.focus()}
                   accessibilityLabel="E-mail"
                   editable={!isLoggingIn}
                 />
               </View>
             </View>
 
-            {/* ==================================================
-                SENHA
-            ================================================== */}
 
             <View
               style={styles.fieldContainer}
@@ -405,8 +378,13 @@ export default function Login() {
                 </View>
 
                 <TextInput
+                  onFocus={onInputFocus}
+                  multiline={false}
+                  textAlignVertical="center"
+                  ref={passwordRef}
                   style={styles.input}
                   placeholder="Digite sua senha"
+                  maxFontSizeMultiplier={1.2}
                   placeholderTextColor={
                     Colors.gray500
                   }
@@ -470,9 +448,6 @@ export default function Login() {
               </View>
             </View>
 
-            {/* ==================================================
-                OPÇÕES
-            ================================================== */}
 
             <View style={styles.options}>
               <Pressable
@@ -493,7 +468,7 @@ export default function Login() {
                   style={[
                     styles.checkbox,
                     rememberMe &&
-                      styles.activeCheckbox,
+                    styles.activeCheckbox,
                   ]}
                 >
                   {rememberMe && (
@@ -531,43 +506,23 @@ export default function Login() {
               </Pressable>
             </View>
 
-            {/* ==================================================
-                ERRO DE LOGIN
-            ================================================== */}
 
             {loginError ? (
-              <View
-                style={{
-                  marginBottom: 12,
-                  paddingHorizontal: 12,
-                  paddingVertical: 10,
-                  borderRadius: 8,
-                  backgroundColor:
-                    Colors.surfaceSoft,
-                }}
-              >
-                <Text
-                  style={{
-                    color: Colors.ink,
-                    fontSize: 14,
-                  }}
-                >
+              <View style={styles.loginErrorBox}>
+                <Text style={styles.loginErrorText}>
                   {loginError}
                 </Text>
               </View>
             ) : null}
 
-            {/* ==================================================
-                BOTÃO DE LOGIN
-            ================================================== */}
 
             <Pressable
               style={({ pressed }) => [
                 styles.loginButton,
 
                 pressed &&
-                  !isLoggingIn &&
-                  styles.loginButtonPressed,
+                !isLoggingIn &&
+                styles.loginButtonPressed,
 
                 isLoggingIn && {
                   opacity: 0.65,
@@ -603,9 +558,6 @@ export default function Login() {
               />
             </Pressable>
 
-            {/* ==================================================
-                DIVISOR
-            ================================================== */}
 
             <View style={styles.divider}>
               <View
@@ -623,16 +575,13 @@ export default function Login() {
               />
             </View>
 
-            {/* ==================================================
-                LOGIN SOCIAL
-            ================================================== */}
 
             <View style={styles.socialGrid}>
               <Pressable
                 style={({ pressed }) => [
                   styles.socialButton,
                   pressed &&
-                    styles.socialButtonPressed,
+                  styles.socialButtonPressed,
                 ]}
                 onPress={handleGithubLogin}
                 accessibilityRole="button"
@@ -656,7 +605,7 @@ export default function Login() {
                 style={({ pressed }) => [
                   styles.socialButton,
                   pressed &&
-                    styles.socialButtonPressed,
+                  styles.socialButtonPressed,
                 ]}
                 onPress={handleGoogleLogin}
                 accessibilityRole="button"
@@ -677,9 +626,6 @@ export default function Login() {
               </Pressable>
             </View>
 
-            {/* ==================================================
-                CRIAR CONTA
-            ================================================== */}
 
             <View style={styles.signup}>
               <Text
@@ -707,390 +653,255 @@ export default function Login() {
   );
 }
 
-// =========================================================
-// ESTILOS
-// =========================================================
 
 const styles = StyleSheet.create({
-  // ==================================================
-  // TELA
-  // ==================================================
-
+  loginErrorBox: {
+    marginBottom: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 8,
+    backgroundColor: Colors.surfaceSoft,
+  },
+  loginErrorText: {
+    color: Colors.ink,
+    fontSize: 14,
+  },
   container: {
     flex: 1,
     backgroundColor: Colors.paper,
   },
-
   keyboard: {
     flex: 1,
   },
-
   scroll: {
     flexGrow: 1,
     alignItems: "center",
-
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 32,
   },
-
-  // ==================================================
-  // MASCOTE
-  // ==================================================
-
   mascotArea: {
     position: "relative",
-
     width: "100%",
     height: 200,
-
     alignItems: "center",
     justifyContent: "flex-end",
   },
-
   mascotGlow: {
     position: "absolute",
-
     bottom: 5,
-
     width: 180,
     height: 180,
-
     backgroundColor: Colors.cardBlue,
-
     borderRadius: 90,
-
     opacity: 0.78,
   },
-
   logo: {
     zIndex: 2,
-
     width: 175,
     height: 175,
   },
-
-  // ==================================================
-  // BOAS-VINDAS
-  // ==================================================
-
   welcome: {
     alignItems: "center",
-
     marginTop: 8,
     marginBottom: 36,
-
     paddingHorizontal: 8,
   },
-
   eyebrow: {
     color: Colors.primary,
-
     fontFamily: Fonts.bodyExtraBold,
     fontSize: Fonts.xs,
-
     letterSpacing: 1.2,
-
     textAlign: "center",
   },
-
   title: {
     marginTop: 8,
-
     color: Colors.navy,
-
     fontFamily: Fonts.brand,
     fontSize: Fonts.h2,
-
     lineHeight: 41,
-
     textAlign: "center",
   },
-
   descriptionContainer: {
     maxWidth: 320,
-
     marginTop: 12,
-
     alignItems: "center",
   },
-
   description: {
     color: Colors.muted,
-
     fontFamily: Fonts.body,
     fontSize: Fonts.xs,
-
     lineHeight: 20,
-
     textAlign: "center",
   },
-
   highlightContainer: {
     position: "relative",
     alignSelf: "center",
   },
-
   highlight: {
     zIndex: 2,
-
     color: Colors.navy,
-
     fontFamily: Fonts.body,
     fontSize: Fonts.xs,
-
     lineHeight: 20,
   },
-
   highlightUnderline: {
     position: "absolute",
-
     right: -1,
     bottom: 0,
     left: -1,
-
     height: 3,
-
     backgroundColor: Colors.accent,
-
     borderRadius: 999,
   },
-
-  // ==================================================
-  // CARD
-  // ==================================================
-
   card: {
     width: "100%",
     maxWidth: 430,
-
     paddingTop: 26,
     paddingHorizontal: 18,
     paddingBottom: 22,
-
     backgroundColor: Colors.white,
-
     borderWidth: 1,
     borderColor: Colors.border,
-
     borderRadius: 17,
-
     ...Colors.shadow.xl,
   },
-
   cardHeader: {
     alignItems: "center",
-
     marginBottom: 24,
   },
-
   cardEyebrow: {
     color: Colors.primary,
-
     fontFamily: Fonts.bodyExtraBold,
     fontSize: Fonts.xs,
-
     letterSpacing: 1.2,
   },
-
   cardTitle: {
     marginTop: 7,
-
     color: Colors.navy,
-
     fontFamily: Fonts.brand,
     fontSize: Fonts["2xl"],
-
     lineHeight: 30,
-
     textAlign: "center",
   },
-
   cardDescription: {
     maxWidth: 300,
-
     marginTop: 9,
-
     color: Colors.muted,
-
     fontFamily: Fonts.body,
     fontSize: Fonts.xs,
-
     lineHeight: 18,
-
     textAlign: "center",
   },
-
-  // ==================================================
-  // CAMPOS
-  // ==================================================
-
   fieldContainer: {
     width: "100%",
-
     marginBottom: 16,
   },
-
   label: {
     marginBottom: 7,
     marginLeft: 3,
-
     color: Colors.navy,
-
     fontFamily: Fonts.bodyBold,
     fontSize: Fonts.xs,
   },
-
   inputGroup: {
     width: "100%",
     minHeight: 54,
-
     flexDirection: "row",
     alignItems: "center",
-
     paddingLeft: 8,
     paddingRight: 7,
-
     backgroundColor: Colors.white,
-
     borderWidth: 1.5,
     borderColor: Colors.border,
-
     borderRadius: 14,
   },
-
   inputIcon: {
     width: 36,
     height: 36,
-
     alignItems: "center",
     justifyContent: "center",
-
     marginRight: 10,
-
     backgroundColor: Colors.cardBlue,
-
     borderRadius: 11,
   },
-
   input: {
     flex: 1,
-
+    minWidth: 0,
+    flexShrink: 1,
     minHeight: 50,
-
     paddingHorizontal: 2,
     paddingVertical: 0,
-
     color: Colors.gray900,
-
     fontFamily: Fonts.body,
     fontSize: Fonts.sm,
   },
-
   passwordButton: {
     width: 34,
     height: 34,
-
     alignItems: "center",
     justifyContent: "center",
-
     borderRadius: 9,
   },
-
-  // ==================================================
-  // OPÇÕES
-  // ==================================================
-
   options: {
     width: "100%",
-
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-
     flexWrap: "wrap",
-
     marginTop: 0,
     marginBottom: 21,
-
     gap: 12,
   },
-
   remember: {
     flexDirection: "row",
     alignItems: "center",
   },
-
   checkbox: {
     width: 17,
     height: 17,
-
     alignItems: "center",
     justifyContent: "center",
-
     marginRight: 7,
-
     backgroundColor: Colors.white,
-
     borderWidth: 1.5,
     borderColor: Colors.border,
-
     borderRadius: 5,
   },
-
   activeCheckbox: {
     backgroundColor: Colors.primary,
     borderColor: Colors.primary,
   },
-
   rememberText: {
     color: Colors.muted,
-
     fontFamily: Fonts.body,
     fontSize: Fonts.xs,
   },
-
   forgotPasswordText: {
     color: Colors.primary,
-
     fontFamily: Fonts.bodyBold,
     fontSize: Fonts.xs,
   },
-
-  // ==================================================
-  // BOTÃO DE LOGIN
-  // ==================================================
-
   loginButton: {
     width: "100%",
     minHeight: 54,
-
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-
     gap: 10,
-
     backgroundColor: Colors.navy,
-
     borderWidth: 1,
     borderColor: Colors.navy,
-
     borderRadius: 13,
-
     shadowColor: Colors.accentShadow,
-
     shadowOffset: {
       width: 0,
       height: 5,
     },
-
     shadowOpacity: 1,
     shadowRadius: 0,
-
     elevation: 4,
   },
-
   loginButtonPressed: {
     transform: [
       {
@@ -1098,79 +909,48 @@ const styles = StyleSheet.create({
       },
     ],
   },
-
   loginButtonText: {
     color: Colors.white,
-
     fontFamily: Fonts.brand,
     fontSize: Fonts.md,
   },
-
-  // ==================================================
-  // DIVISOR
-  // ==================================================
-
   divider: {
     width: "100%",
-
     flexDirection: "row",
     alignItems: "center",
-
     marginTop: 25,
     marginBottom: 18,
   },
-
   dividerLine: {
     flex: 1,
-
     height: 1,
-
     backgroundColor: Colors.border,
   },
-
   dividerText: {
     marginHorizontal: 12,
-
     color: Colors.gray500,
-
     fontFamily: Fonts.body,
     fontSize: Fonts.xs,
   },
-
-  // ==================================================
-  // LOGIN SOCIAL
-  // ==================================================
-
   socialGrid: {
     width: "100%",
-
     flexDirection: "row",
-
     gap: 11,
   },
-
   socialButton: {
     flex: 1,
-
     minWidth: 0,
     minHeight: 49,
-
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-
     gap: 8,
-
     paddingHorizontal: 8,
-
     backgroundColor: Colors.white,
-
     borderWidth: 1,
     borderColor: Colors.border,
-
     borderRadius: 11,
   },
-
   socialButtonPressed: {
     transform: [
       {
@@ -1178,47 +958,31 @@ const styles = StyleSheet.create({
       },
     ],
   },
-
   socialText: {
     color: Colors.gray900,
-
     fontFamily: Fonts.bodySemiBold,
     fontSize: Fonts.sm,
   },
-
   googleLogo: {
     color: "#4285F4",
-
     fontFamily: Fonts.bodyBold,
     fontSize: Fonts.xl,
   },
-
-  // ==================================================
-  // CRIAR CONTA
-  // ==================================================
-
   signup: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-
     flexWrap: "wrap",
-
     marginTop: 22,
-
     gap: 5,
   },
-
   signupText: {
     color: Colors.muted,
-
     fontFamily: Fonts.body,
     fontSize: Fonts.sm,
   },
-
   signupLink: {
     color: Colors.primary,
-
     fontFamily: Fonts.bodyBold,
     fontSize: Fonts.sm,
   },

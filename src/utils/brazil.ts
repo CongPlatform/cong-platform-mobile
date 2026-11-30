@@ -1,6 +1,4 @@
-// =========================================================
-// ESTADOS DO BRASIL
-// =========================================================
+// Máscaras e validações de endereço e documentos.
 
 export const BRAZIL_STATES = [
   { code: "AC", name: "Acre" },
@@ -32,17 +30,11 @@ export const BRAZIL_STATES = [
   { code: "TO", name: "Tocantins" },
 ] as const;
 
-// =========================================================
-// SOMENTE NÚMEROS
-// =========================================================
 
 export function onlyDigits(value: string): string {
   return value.replace(/\D/g, "");
 }
 
-// =========================================================
-// CNPJ
-// =========================================================
 
 export function formatCnpj(value: string): string {
   const digits = onlyDigits(value).slice(0, 14);
@@ -54,6 +46,7 @@ export function formatCnpj(value: string): string {
     .replace(/(\d{4})(\d)/, "$1-$2");
 }
 
+// Confere os dígitos verificadores do CNPJ.
 export function isValidCnpj(value: string): boolean {
   const cnpj = onlyDigits(value);
 
@@ -70,13 +63,13 @@ export function isValidCnpj(value: string): boolean {
     const weights =
       baseLength === 12
         ? [
-            5, 4, 3, 2, 9, 8,
-            7, 6, 5, 4, 3, 2,
-          ]
+          5, 4, 3, 2, 9, 8,
+          7, 6, 5, 4, 3, 2,
+        ]
         : [
-            6, 5, 4, 3, 2, 9, 8,
-            7, 6, 5, 4, 3, 2,
-          ];
+          6, 5, 4, 3, 2, 9, 8,
+          7, 6, 5, 4, 3, 2,
+        ];
 
     const sum = weights.reduce(
       (total, weight, index) =>
@@ -94,15 +87,12 @@ export function isValidCnpj(value: string): boolean {
 
   return (
     calculateDigit(12) ===
-      Number(cnpj[12]) &&
+    Number(cnpj[12]) &&
     calculateDigit(13) ===
-      Number(cnpj[13])
+    Number(cnpj[13])
   );
 }
 
-// =========================================================
-// CEP
-// =========================================================
 
 export function formatCep(
   value: string,
@@ -115,9 +105,6 @@ export function formatCep(
   );
 }
 
-// =========================================================
-// TELEFONE
-// =========================================================
 
 export function formatPhone(
   value: string,
@@ -150,9 +137,6 @@ export function formatPhone(
     );
 }
 
-// =========================================================
-// CONSULTA DE CEP
-// =========================================================
 
 export interface CepLookupResult {
   city: string;
@@ -161,6 +145,7 @@ export interface CepLookupResult {
   street: string;
 }
 
+// Consulta dados do endereço pelo CEP.
 export async function lookupCep(
   value: string,
 ): Promise<CepLookupResult> {
@@ -214,10 +199,8 @@ export async function lookupCep(
   };
 }
 
-// =========================================================
-// CIDADES POR ESTADO
-// =========================================================
 
+// Busca as cidades de um estado.
 export async function getCitiesByState(
   stateCode: string,
 ): Promise<string[]> {

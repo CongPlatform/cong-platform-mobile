@@ -1,19 +1,31 @@
+import type { ScrollViewInstance, TextInputInstance, ViewInstance } from "react-native";
+import { useKeyboardScroll } from "@/hooks/useKeyboardScroll";
+import AccountRepresentationsPanel from "@/components/profileForms/AccountRepresentationsPanel";
+import CongHeroCard from "@/components/ui/CongHeroCard";
 import { Colors } from "@/constants/Colors";
 import { Fonts } from "@/constants/Fonts";
 import { useAuthentication } from "@/hooks/useAuthentication";
+import { buildDefaultAvatarUrl } from "@/utils/avatar";
 import {
   checkUsernameAvailability,
   updateAccount,
 } from "@/services/accountService";
 import { ApiError } from "@/services/api";
-import MaterialIcons from "@react-native-vector-icons/material-icons";
+import {
+  listCollaborationProfiles,
+  type CollaborationProfile,
+} from "@/services/collaborationProfileService";
+import * as SecureStore from "expo-secure-store";
+import MaterialIcons from "@/components/ui/CongIcon";
 import { router } from "expo-router";
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Image,
   KeyboardAvoidingView,
@@ -66,6 +78,112 @@ const REPRESENTATION_LABELS: Record<string, string> = {
   company: "Representa empresa",
 };
 
+
+type AvatarPreference = {
+  mode: "account" | "photo" | "generated" | "initials";
+  uri?: string;
+  seed?: string;
+};
+
+type DetailRow = {
+  label: string;
+  value: string;
+};
+
+const EXPERIENCE_LABELS: Record<string, string> = {
+  beginner: "Iniciante",
+  intermediate: "Intermediário",
+  advanced: "Avançado",
+};
+
+const FREQUENCY_LABELS: Record<string, string> = {
+  punctual: "Pontual",
+  monthly: "Mensal",
+  weekly: "Semanal",
+  flexible: "Flexível",
+};
+
+const OPPORTUNITY_LABELS: Record<string, string> = {
+  recurring: "Oportunidades recorrentes",
+  punctual: "Oportunidades pontuais",
+  both: "Pontuais e recorrentes",
+};
+
+function formatList(value: unknown): string {
+  if (!Array.isArray(value) || value.length === 0) return "Não informado";
+  return value.map(String).join(", ");
+}
+
+function profileDetails(profile: CollaborationProfile): DetailRow[] {
+  const data = profile.profileData as Record<string, any>;
+
+  if (profile.role === "developer") {
+    return [
+      { label: "Tecnologias", value: formatList(data.technologies) },
+      { label: "Nível de experiência", value: EXPERIENCE_LABELS[data.experienceLevel] ?? data.experienceLevel ?? "Não informado" },
+      { label: "Portfólio", value: data.portfolioUrl || "Não informado" },
+    ];
+  }
+
+  if (profile.role === "designer") {
+    return [
+      { label: "Especialidades", value: formatList(data.specialties) },
+      { label: "Ferramentas", value: formatList(data.tools) },
+      { label: "Portfólio", value: data.portfolioUrl || "Não informado" },
+    ];
+  }
+
+  if (profile.role === "translator") {
+    return [
+      { label: "Idiomas", value: formatList(data.languages) },
+      { label: "Acessibilidade", value: formatList(data.accessibilitySkills) },
+      { label: "Observações", value: data.notes || "Não informado" },
+    ];
+  }
+
+  return [
+    { label: "Áreas de interesse", value: formatList(data.interestAreas) },
+    { label: "Causas", value: formatList(data.causes) },
+    { label: "Disponibilidade", value: data.availability || "Não informado" },
+    {
+      label: "Localização",
+      value: data.location
+        ? `${data.location.city || "Cidade não informada"}/${data.location.state || "--"} · raio de ${data.location.radiusKm ?? 0} km${data.location.remote ? " · aceita remoto" : ""}`
+        : "Não informado",
+    },
+    { label: "Dias disponíveis", value: formatList(data.availabilityDetails?.days) },
+    { label: "Períodos", value: formatList(data.availabilityDetails?.periods) },
+    { label: "Frequência", value: FREQUENCY_LABELS[data.availabilityDetails?.frequency] ?? data.availabilityDetails?.frequency ?? "Não informado" },
+    { label: "Preferência de oportunidade", value: OPPORTUNITY_LABELS[data.opportunityPreference] ?? data.opportunityPreference ?? "Não informado" },
+  ];
+}
+
+async function readAvatarPreference(key: string): Promise<AvatarPreference | null> {
+  const raw = Platform.OS === "web"
+    ? localStorage.getItem(key)
+    : await SecureStore.getItemAsync(key);
+
+  if (!raw) return null;
+
+  try {
+    return JSON.parse(raw) as AvatarPreference;
+  } catch {
+    return null;
+  }
+}
+
+async function writeAvatarPreference(key: string, value: AvatarPreference): Promise<void> {
+  const raw = JSON.stringify(value);
+
+  if (Platform.OS === "web") {
+    localStorage.setItem(key, raw);
+    return;
+  }
+
+  await SecureStore.setItemAsync(key, raw);
+}
+
+
 function normalizeUsername(value: string): string {
   return value
     .trim()
@@ -86,7 +204,10 @@ function initials(value: string): string {
     .join("") || "C";
 }
 
+// Dados da conta, perfis de colaboração e foto de perfil.
 export default function Profile() {
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const { onInputFocus, onScroll } = useKeyboardScroll(scrollRef);
   const {
     account,
     user,
@@ -101,6 +222,12 @@ export default function Profile() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [collaborationProfiles, setCollaborationProfiles] = useState<CollaborationProfile[]>([]);
+  const [profilesLoading, setProfilesLoading] = useState(false);
+  const [profilesError, setProfilesError] = useState("");
+  const [avatarPreference, setAvatarPreference] = useState<AvatarPreference>({ mode: "account" });
+  const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
 
   const persistedUsername = normalizeUsername(
     account?.username ?? "",
@@ -116,6 +243,41 @@ export default function Profile() {
     currentUsername.length >= 3 &&
     currentUsername.length <= 30 &&
     USERNAME_PATTERN.test(currentUsername);
+
+  useEffect(() => {
+    if (!account?.id) {
+      setCollaborationProfiles([]);
+      setAvatarPreference({ mode: "account" });
+      return;
+    }
+
+    let active = true;
+    const avatarKey = `cong.profile.avatar.${account.id}.v1`;
+
+    setProfilesLoading(true);
+    setProfilesError("");
+
+    void Promise.all([
+      listCollaborationProfiles(),
+      readAvatarPreference(avatarKey),
+    ])
+      .then(([profiles, avatar]) => {
+        if (!active) return;
+        setCollaborationProfiles(profiles);
+        setAvatarPreference(avatar ?? { mode: "account" });
+      })
+      .catch(() => {
+        if (!active) return;
+        setProfilesError("Não foi possível carregar todos os perfis de participação.");
+      })
+      .finally(() => {
+        if (active) setProfilesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [account?.id]);
 
   useEffect(() => {
     if (
@@ -208,6 +370,7 @@ export default function Profile() {
     year: "numeric",
   });
 
+  // Prepara os dados para edição.
   function startEditing() {
     if (!account) {
       return;
@@ -254,9 +417,9 @@ export default function Profile() {
     setDraft((current) =>
       current
         ? {
-            ...current,
-            [field]: value,
-          }
+          ...current,
+          [field]: value,
+        }
         : current,
     );
 
@@ -264,6 +427,7 @@ export default function Profile() {
     setErrorMessage("");
   }
 
+  // Salva as alterações do perfil.
   async function handleSave() {
     if (!draft || saving) {
       return;
@@ -374,7 +538,7 @@ export default function Profile() {
         } else {
           setErrorMessage(
             error.message ||
-              "Não foi possível atualizar seu perfil.",
+            "Não foi possível atualizar seu perfil.",
           );
         }
       } else {
@@ -385,6 +549,120 @@ export default function Profile() {
     } finally {
       setSaving(false);
     }
+  }
+
+  const avatarUri = (() => {
+    if (avatarPreference.mode === "photo" && avatarPreference.uri) {
+      return avatarPreference.uri;
+    }
+
+    if (avatarPreference.mode === "generated") {
+      return buildDefaultAvatarUrl(account);
+    }
+
+    if (avatarPreference.mode === "initials") {
+      return null;
+    }
+
+    return account.avatarPath || buildDefaultAvatarUrl(account);
+  })();
+
+  async function saveAvatarPreference(value: AvatarPreference) {
+    if (!account) return;
+
+    setAvatarPreference(value);
+    await writeAvatarPreference(`cong.profile.avatar.${account.id}.v1`, value);
+  }
+
+  // Escolhe uma imagem da galeria ou câmera.
+  async function chooseAvatarPhoto(source: "library" | "camera") {
+    if (!account || avatarBusy) return;
+
+    setAvatarBusy(true);
+
+    try {
+      const ImagePicker = await import("expo-image-picker");
+
+      const permission = source === "camera"
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permission.granted) {
+        Alert.alert(
+          "Permissão necessária",
+          source === "camera"
+            ? "Autorize a câmera para tirar uma foto de perfil."
+            : "Autorize o acesso às fotos para escolher uma imagem de perfil.",
+        );
+        return;
+      }
+
+      const result = source === "camera"
+        ? await ImagePicker.launchCameraAsync({
+          mediaTypes: ["images"],
+          allowsEditing: true,
+          aspect: [1, 1],
+          quality: 0.85,
+        })
+        : await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ["images"],
+          allowsEditing: true,
+          aspect: [1, 1],
+          quality: 0.85,
+        });
+
+      if (result.canceled || !result.assets?.[0]?.uri) return;
+
+      let uri = result.assets[0].uri;
+
+      if (Platform.OS !== "web") {
+        const { File, Paths } = await import("expo-file-system");
+        const sourceFile = new File(uri);
+        const extension = sourceFile.extension || ".jpg";
+        const destination = new File(
+          Paths.document,
+          `cong-avatar-${account.id}-${Date.now()}${extension}`,
+        );
+        await sourceFile.copy(destination, { overwrite: true });
+        uri = destination.uri;
+      }
+
+      await saveAvatarPreference({ mode: "photo", uri });
+      setAvatarMenuOpen(false);
+      setMessage("Foto de perfil atualizada neste dispositivo.");
+    } catch {
+      Alert.alert("Não foi possível alterar a foto", "Tente novamente ou use um avatar gerado.");
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  // Gera um avatar a partir dos dados do perfil.
+  async function generateAvatar() {
+    if (!account || avatarBusy) return;
+
+    setAvatarBusy(true);
+
+    try {
+      const seed = account.username?.trim() || account.name.trim() || account.id;
+      await saveAvatarPreference({ mode: "generated", seed });
+      setAvatarMenuOpen(false);
+      setMessage("Avatar padrão da CONG aplicado ao seu perfil.");
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  async function useInitialsAvatar() {
+    await saveAvatarPreference({ mode: "initials" });
+    setAvatarMenuOpen(false);
+    setMessage("O perfil agora usa suas iniciais.");
+  }
+
+  async function restoreAccountAvatar() {
+    await saveAvatarPreference({ mode: "account" });
+    setAvatarMenuOpen(false);
+    setMessage("Avatar restaurado para o padrão da conta.");
   }
 
   function confirmSignOut() {
@@ -407,6 +685,7 @@ export default function Profile() {
     );
   }
 
+  // Encerra a sessão atual.
   async function handleSignOut() {
     await signOut();
     router.replace("/login/Login");
@@ -416,56 +695,59 @@ export default function Profile() {
     <SafeAreaView style={styles.page}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView
+          ref={scrollRef}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.header}>
-            <View>
-              <Text style={styles.eyebrow}>
-                SUA CONTA NA CONG
-              </Text>
-              <Text style={styles.title}>
-                Meu perfil
-              </Text>
-            </View>
-
-            <Pressable
-              style={({ pressed }) => [
-                styles.editButton,
-                pressed && styles.pressed,
-              ]}
-              onPress={editing ? cancelEditing : startEditing}
-              accessibilityRole="button"
-            >
-              <MaterialIcons
-                name={editing ? "close" : "edit"}
-                size={18}
-                color={Colors.primaryDark}
-              />
-              <Text style={styles.editButtonText}>
-                {editing ? "Cancelar" : "Editar"}
-              </Text>
-            </Pressable>
-          </View>
+          <CongHeroCard
+            eyebrow="SUA CONTA NA CONG"
+            title="Seu perfil conta"
+            highlight="a sua história."
+            description="Atualize sua identidade, perfis de colaboração e a forma como você aparece para a comunidade."
+            icon="person"
+            compact
+            accessory={
+              <Pressable
+                style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
+                onPress={editing ? cancelEditing : startEditing}
+                accessibilityRole="button"
+              >
+                <MaterialIcons name={editing ? "close" : "edit"} size={18} color={Colors.primaryDark} />
+                <Text style={styles.editButtonText}>{editing ? "Cancelar" : "Editar"}</Text>
+              </Pressable>
+            }
+          />
 
           <View style={styles.identityCard}>
-            <View style={styles.avatar}>
-              {account.avatarPath ? (
-                <Image
-                  source={{ uri: account.avatarPath }}
-                  style={styles.avatarImage}
-                  resizeMode="cover"
-                />
-              ) : (
-                <Text style={styles.avatarInitials}>
-                  {initials(displayedName)}
-                </Text>
-              )}
-            </View>
+            <Pressable
+              style={styles.avatarButton}
+              onPress={() => setAvatarMenuOpen((current) => !current)}
+              accessibilityRole="button"
+              accessibilityLabel="Alterar foto ou avatar"
+            >
+              <View style={styles.avatar}>
+                {avatarUri ? (
+                  <Image
+                    source={{ uri: avatarUri }}
+                    style={styles.avatarImage}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <Text style={styles.avatarInitials}>
+                    {initials(displayedName)}
+                  </Text>
+                )}
+              </View>
+              <View style={styles.avatarEditBadge}>
+                <MaterialIcons name="photo-camera" size={14} color={Colors.white} />
+              </View>
+            </Pressable>
 
             <View style={styles.identityText}>
               <Text style={styles.displayName}>
@@ -484,6 +766,58 @@ export default function Profile() {
               </Text>
             </View>
           </View>
+
+          {avatarMenuOpen && (
+            <View style={styles.avatarMenu}>
+              <View style={styles.avatarMenuHeader}>
+                <View>
+                  <Text style={styles.sectionTitle}>Foto e avatar</Text>
+                  <Text style={styles.avatarMenuSubtitle}>Escolha como quer aparecer na CONG.</Text>
+                </View>
+                {avatarBusy ? <ActivityIndicator color={Colors.primary} /> : null}
+              </View>
+
+              <View style={styles.avatarActions}>
+                <AvatarAction
+                  icon="photo-library"
+                  label="Escolher foto"
+                  helper="Galeria do aparelho"
+                  onPress={() => void chooseAvatarPhoto("library")}
+                  disabled={avatarBusy}
+                />
+                <AvatarAction
+                  icon="photo-camera"
+                  label="Tirar foto"
+                  helper="Usar a câmera"
+                  onPress={() => void chooseAvatarPhoto("camera")}
+                  disabled={avatarBusy}
+                />
+                <AvatarAction
+                  icon="auto-awesome"
+                  label="Usar avatar padrão"
+                  helper="Mesmo avatar gerado usado no WEB"
+                  onPress={() => void generateAvatar()}
+                  disabled={avatarBusy}
+                />
+                <AvatarAction
+                  icon="badge"
+                  label="Usar iniciais"
+                  helper={initials(displayedName)}
+                  onPress={() => void useInitialsAvatar()}
+                  disabled={avatarBusy}
+                />
+              </View>
+
+              <Pressable
+                onPress={() => void restoreAccountAvatar()}
+                style={styles.avatarRestoreButton}
+                disabled={avatarBusy}
+              >
+                <MaterialIcons name="restart-alt" size={18} color={Colors.primaryDark} />
+                <Text style={styles.avatarRestoreText}>Restaurar padrão da conta</Text>
+              </Pressable>
+            </View>
+          )}
 
           {!!message && (
             <View style={styles.successBox}>
@@ -518,6 +852,7 @@ export default function Profile() {
               </Text>
 
               <ProfileField
+                onInputFocus={onInputFocus}
                 label="Nome completo"
                 value={draft.name}
                 onChangeText={(value) =>
@@ -528,6 +863,7 @@ export default function Profile() {
               />
 
               <ProfileField
+                onInputFocus={onInputFocus}
                 label="Nome de exibição"
                 value={draft.displayName}
                 onChangeText={(value) =>
@@ -549,6 +885,9 @@ export default function Profile() {
                     color={Colors.primary}
                   />
                   <TextInput
+                    onFocus={onInputFocus}
+                    multiline={false}
+                    textAlignVertical="center"
                     style={styles.input}
                     value={draft.username}
                     onChangeText={(value) =>
@@ -567,9 +906,9 @@ export default function Profile() {
                     style={[
                       styles.helper,
                       usernameState === "available" &&
-                        styles.helperSuccess,
+                      styles.helperSuccess,
                       usernameState === "unavailable" &&
-                        styles.helperError,
+                      styles.helperError,
                     ]}
                   >
                     {usernameState === "checking"
@@ -648,6 +987,9 @@ export default function Profile() {
                       color={Colors.primary}
                     />
                     <TextInput
+                      onFocus={onInputFocus}
+                      multiline={false}
+                      textAlignVertical="center"
                       style={styles.input}
                       value={draft.customPronouns}
                       onChangeText={(value) =>
@@ -672,6 +1014,7 @@ export default function Profile() {
                 </View>
 
                 <TextInput
+                  onFocus={onInputFocus}
                   style={styles.bioInput}
                   value={draft.bio}
                   onChangeText={(value) =>
@@ -772,6 +1115,68 @@ export default function Profile() {
               </View>
 
               <View style={styles.infoCard}>
+                <AccountRepresentationsPanel />
+              </View>
+
+              <View style={styles.infoCard}>
+                <View style={styles.sectionHeaderRow}>
+                  <View style={styles.flex}>
+                    <Text style={styles.sectionTitle}>Perfis de participação</Text>
+                    <Text style={styles.sectionDescription}>
+                      Todos os detalhes configurados para cada função aparecem com nomes legíveis.
+                    </Text>
+                  </View>
+                  {profilesLoading ? <ActivityIndicator size="small" color={Colors.primary} /> : null}
+                </View>
+
+                {!!profilesError && <Text style={styles.profileErrorText}>{profilesError}</Text>}
+
+                {!profilesLoading && !profilesError && collaborationProfiles.length === 0 ? (
+                  <Text style={styles.emptyText}>Nenhum perfil detalhado foi encontrado.</Text>
+                ) : null}
+
+                {collaborationProfiles.map((profile) => (
+                  <View key={profile.id} style={styles.collaborationCard}>
+                    <View style={styles.collaborationHeader}>
+                      <View style={styles.collaborationIcon}>
+                        <MaterialIcons
+                          name={
+                            profile.role === "developer"
+                              ? "code"
+                              : profile.role === "designer"
+                                ? "palette"
+                                : profile.role === "translator"
+                                  ? "translate"
+                                  : "volunteer-activism"
+                          }
+                          size={20}
+                          color={Colors.primaryDark}
+                        />
+                      </View>
+                      <View style={styles.flex}>
+                        <Text style={styles.collaborationTitle}>
+                          {ROLE_LABELS[profile.role] ?? profile.role}
+                        </Text>
+                        <Text style={styles.collaborationSubtitle}>Perfil de colaboração</Text>
+                      </View>
+                      <View style={[styles.statusBadge, profile.isActive && styles.statusBadgeActive]}>
+                        <Text style={[styles.statusBadgeText, profile.isActive && styles.statusBadgeTextActive]}>
+                          {profile.isActive ? "Ativo" : "Disponível"}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {profileDetails(profile).map((detail) => (
+                      <View key={`${profile.id}-${detail.label}`} style={styles.detailRow}>
+                        <Text style={styles.detailLabel}>{detail.label}</Text>
+                        <Text style={styles.detailValue}>{detail.value}</Text>
+                      </View>
+                    ))}
+                  </View>
+                ))}
+              </View>
+
+              <View style={styles.infoCard}>
                 <Text style={styles.sectionTitle}>
                   Conta
                 </Text>
@@ -828,12 +1233,14 @@ function ProfileField({
   onChangeText,
   placeholder,
   icon,
+  onInputFocus,
 }: {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
   placeholder: string;
   icon: "badge" | "person-outline";
+  onInputFocus?: () => void;
 }) {
   return (
     <View style={styles.fieldGroup}>
@@ -847,11 +1254,15 @@ function ProfileField({
           color={Colors.primary}
         />
         <TextInput
+          onFocus={onInputFocus}
+          multiline={false}
+          textAlignVertical="center"
           style={styles.input}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
           placeholderTextColor={Colors.slate500}
+          maxFontSizeMultiplier={1.25}
           autoCorrect={false}
         />
       </View>
@@ -890,6 +1301,41 @@ function ChoiceChip({
   );
 }
 
+function AvatarAction({
+  icon,
+  label,
+  helper,
+  onPress,
+  disabled,
+}: {
+  icon: string;
+  label: string;
+  helper: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [
+        styles.avatarAction,
+        pressed && !disabled && styles.pressed,
+        disabled && styles.disabled,
+      ]}
+    >
+      <View style={styles.avatarActionIcon}>
+        <MaterialIcons name={icon} size={19} color={Colors.primaryDark} />
+      </View>
+      <View style={styles.flex}>
+        <Text style={styles.avatarActionLabel}>{label}</Text>
+        <Text style={styles.avatarActionHelper}>{helper}</Text>
+      </View>
+      <MaterialIcons name="chevron-right" size={20} color={Colors.slate400} />
+    </Pressable>
+  );
+}
+
 function FactRow({
   icon,
   label,
@@ -920,27 +1366,21 @@ function FactRow({
   );
 }
 
-// =========================================================
-// ESTILOS
-// =========================================================
 
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-
   page: {
     flex: 1,
-    backgroundColor: Colors.paper,
+    backgroundColor: Colors.appCanvas,
   },
-
   content: {
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 42,
     gap: 16,
   },
-
   centerState: {
     flex: 1,
     alignItems: "center",
@@ -948,34 +1388,29 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 24,
   },
-
   centerTitle: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: Fonts.md,
     color: Colors.ink,
   },
-
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 16,
   },
-
   eyebrow: {
     fontFamily: Fonts.bodyBold,
     fontSize: Fonts.xs,
     letterSpacing: 1.2,
-    color: Colors.primary,
+    color: Colors.secondary600,
   },
-
   title: {
     marginTop: 3,
     fontFamily: Fonts.brand,
     fontSize: Fonts["3xl"],
-    color: Colors.primaryDark,
+    color: Colors.ink,
   },
-
   editButton: {
     minHeight: 42,
     flexDirection: "row",
@@ -985,16 +1420,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.primary200,
-    backgroundColor: Colors.primary50,
+    borderColor: Colors.secondary200,
+    backgroundColor: Colors.secondary50,
   },
-
   editButtonText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: Fonts.sm,
-    color: Colors.primaryDark,
+    color: Colors.secondary700,
   },
-
   identityCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -1006,7 +1439,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.white,
     ...Colors.shadow.xs,
   },
-
   avatar: {
     width: 72,
     height: 72,
@@ -1014,47 +1446,122 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
-    backgroundColor: Colors.primary100,
+    backgroundColor: Colors.teal100,
     borderWidth: 2,
     borderColor: Colors.white,
   },
-
   avatarImage: {
     width: "100%",
     height: "100%",
   },
-
   avatarInitials: {
     fontFamily: Fonts.bodyExtraBold,
     fontSize: Fonts.xl,
-    color: Colors.primaryDark,
+    color: Colors.teal800,
   },
-
+  avatarButton: {
+    position: "relative",
+  },
+  avatarEditBadge: {
+    position: "absolute",
+    right: -2,
+    bottom: -2,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: Colors.accent,
+    borderWidth: 2,
+    borderColor: Colors.white,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarMenu: {
+    gap: 12,
+    padding: 16,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: Colors.teal200,
+    backgroundColor: Colors.teal50,
+  },
+  avatarMenuHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  avatarMenuSubtitle: {
+    marginTop: 3,
+    fontFamily: Fonts.body,
+    fontSize: Fonts.xs,
+    color: Colors.muted,
+  },
+  avatarActions: {
+    gap: 8,
+  },
+  avatarAction: {
+    minHeight: 54,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.white,
+  },
+  avatarActionIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.accent50,
+  },
+  avatarActionLabel: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: Fonts.sm,
+    color: Colors.ink,
+  },
+  avatarActionHelper: {
+    marginTop: 2,
+    fontFamily: Fonts.body,
+    fontSize: Fonts.xs,
+    color: Colors.muted,
+  },
+  avatarRestoreButton: {
+    minHeight: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+  },
+  avatarRestoreText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: Fonts.xs,
+    color: Colors.teal800,
+  },
   identityText: {
     flex: 1,
     minWidth: 0,
   },
-
   displayName: {
     fontFamily: Fonts.bodyBold,
     fontSize: Fonts.xl,
     color: Colors.ink,
   },
-
   username: {
     marginTop: 3,
     fontFamily: Fonts.bodySemiBold,
     fontSize: Fonts.sm,
-    color: Colors.primary,
+    color: Colors.purple600,
   },
-
   pronouns: {
     marginTop: 4,
     fontFamily: Fonts.body,
     fontSize: Fonts.sm,
     color: Colors.muted,
   },
-
   successBox: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -1063,7 +1570,6 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     backgroundColor: Colors.successSoft,
   },
-
   successText: {
     flex: 1,
     fontFamily: Fonts.bodyMedium,
@@ -1071,7 +1577,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: Colors.successStrong,
   },
-
   errorBox: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -1080,7 +1585,6 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     backgroundColor: Colors.errorSoft,
   },
-
   errorText: {
     flex: 1,
     fontFamily: Fonts.bodyMedium,
@@ -1088,7 +1592,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: Colors.errorStrong,
   },
-
   formCard: {
     gap: 15,
     padding: 18,
@@ -1097,7 +1600,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     backgroundColor: Colors.white,
   },
-
   infoCard: {
     gap: 12,
     padding: 18,
@@ -1106,49 +1608,41 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     backgroundColor: Colors.white,
   },
-
   sectionTitle: {
     fontFamily: Fonts.bodyBold,
     fontSize: Fonts.lg,
-    color: Colors.primaryDark,
+    color: Colors.ink,
   },
-
   bio: {
     fontFamily: Fonts.body,
     fontSize: Fonts.md,
     lineHeight: 23,
     color: Colors.ink,
   },
-
   emptyText: {
     fontFamily: Fonts.body,
     fontSize: Fonts.sm,
     lineHeight: 21,
     color: Colors.muted,
   },
-
   fieldGroup: {
     gap: 7,
   },
-
   labelRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-
   label: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: Fonts.sm,
     color: Colors.ink,
   },
-
   counter: {
     fontFamily: Fonts.body,
     fontSize: Fonts.xs,
     color: Colors.slate500,
   },
-
   inputShell: {
     minHeight: 50,
     flexDirection: "row",
@@ -1160,15 +1654,14 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderMedium,
     backgroundColor: Colors.paperWarm,
   },
-
   input: {
+    minWidth: 0,
     flex: 1,
-    paddingVertical: 12,
+    paddingVertical: 0,
     fontFamily: Fonts.body,
     fontSize: Fonts.md,
     color: Colors.ink,
   },
-
   bioInput: {
     minHeight: 108,
     paddingHorizontal: 13,
@@ -1182,27 +1675,22 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: Colors.ink,
   },
-
   helper: {
     fontFamily: Fonts.body,
     fontSize: Fonts.xs,
     color: Colors.muted,
   },
-
   helperSuccess: {
     color: Colors.successStrong,
   },
-
   helperError: {
     color: Colors.error,
   },
-
   chipsWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
   },
-
   choiceChip: {
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -1211,36 +1699,30 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderMedium,
     backgroundColor: Colors.white,
   },
-
   choiceChipSelected: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primary50,
+    borderColor: Colors.purple300,
+    backgroundColor: Colors.purple100,
   },
-
   choiceChipText: {
     fontFamily: Fonts.bodyMedium,
     fontSize: Fonts.sm,
     color: Colors.muted,
   },
-
   choiceChipTextSelected: {
     fontFamily: Fonts.bodySemiBold,
-    color: Colors.primaryDark,
+    color: Colors.purple700,
   },
-
   infoChip: {
     paddingHorizontal: 11,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: Colors.primary50,
+    backgroundColor: Colors.accent50,
   },
-
   infoChipText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: Fonts.xs,
-    color: Colors.primaryDark,
+    color: Colors.accent800,
   },
-
   readOnlyBox: {
     flexDirection: "row",
     alignItems: "center",
@@ -1249,24 +1731,20 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     backgroundColor: Colors.surfaceMuted,
   },
-
   readOnlyText: {
     flex: 1,
   },
-
   readOnlyLabel: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: Fonts.xs,
     color: Colors.muted,
   },
-
   readOnlyValue: {
     marginTop: 2,
     fontFamily: Fonts.body,
     fontSize: Fonts.sm,
     color: Colors.ink,
   },
-
   saveButton: {
     minHeight: 52,
     flexDirection: "row",
@@ -1275,48 +1753,126 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 18,
     borderRadius: 14,
-    backgroundColor: Colors.primary,
-    ...Colors.shadow.primary,
+    backgroundColor: Colors.accent,
+    ...Colors.shadow.accent,
   },
-
   saveButtonText: {
     fontFamily: Fonts.bodyBold,
     fontSize: Fonts.md,
-    color: Colors.white,
+    color: Colors.navy900,
   },
-
+  sectionHeaderRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  sectionDescription: {
+    marginTop: 4,
+    fontFamily: Fonts.body,
+    fontSize: Fonts.xs,
+    lineHeight: 18,
+    color: Colors.muted,
+  },
+  profileErrorText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: Fonts.sm,
+    color: Colors.errorStrong,
+  },
+  collaborationCard: {
+    marginTop: 12,
+    padding: 14,
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.slate50,
+  },
+  collaborationHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 10,
+  },
+  collaborationIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.secondary50,
+  },
+  collaborationTitle: {
+    fontFamily: Fonts.bodyBold,
+    fontSize: Fonts.md,
+    color: Colors.ink,
+  },
+  collaborationSubtitle: {
+    marginTop: 1,
+    fontFamily: Fonts.body,
+    fontSize: Fonts.xs,
+    color: Colors.muted,
+  },
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 10,
+    backgroundColor: Colors.slate100,
+  },
+  statusBadgeActive: {
+    backgroundColor: Colors.successSoft,
+  },
+  statusBadgeText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 10,
+    color: Colors.slate600,
+  },
+  statusBadgeTextActive: {
+    color: Colors.successStrong,
+  },
+  detailRow: {
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: Colors.slate200,
+  },
+  detailLabel: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: Fonts.xs,
+    color: Colors.slate600,
+  },
+  detailValue: {
+    marginTop: 3,
+    fontFamily: Fonts.body,
+    fontSize: Fonts.sm,
+    lineHeight: 19,
+    color: Colors.ink,
+  },
   factRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 11,
   },
-
   factIcon: {
     width: 38,
     height: 38,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.primary50,
+    backgroundColor: Colors.purple100,
   },
-
   factText: {
     flex: 1,
   },
-
   factLabel: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: Fonts.xs,
     color: Colors.muted,
   },
-
   factValue: {
     marginTop: 2,
     fontFamily: Fonts.bodyMedium,
     fontSize: Fonts.sm,
     color: Colors.ink,
   },
-
   logoutButton: {
     minHeight: 50,
     flexDirection: "row",
@@ -1328,17 +1884,14 @@ const styles = StyleSheet.create({
     borderColor: Colors.errorSoft,
     backgroundColor: Colors.white,
   },
-
   logoutText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: Fonts.md,
     color: Colors.error,
   },
-
   pressed: {
     opacity: 0.76,
   },
-
   disabled: {
     opacity: 0.55,
   },

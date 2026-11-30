@@ -1,8 +1,10 @@
+import type { ScrollViewInstance, TextInputInstance, ViewInstance } from "react-native";
+import { useKeyboardScroll } from "@/hooks/useKeyboardScroll";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Colors } from "@/constants/Colors";
 import { Fonts } from "@/constants/Fonts";
 import { getCurrentUser } from "@/services/authService";
-import { MaterialIcons } from "@react-native-vector-icons/material-icons";
+import MaterialIcons from "@/components/ui/CongIcon";
 import { router } from "expo-router";
 import {
   useEffect,
@@ -24,12 +26,8 @@ import {
 } from "react-native";
 import { checkUsernameAvailability } from "@/services/accountService";
 import { saveOnboardingIdentity } from "@/services/onboardingService";
-import { useSession } from "@/contexts/SessionContext";
+import { useSession } from "@/context/SessionContext";
 
-
-// =========================================================
-// TIPOS
-// =========================================================
 
 type PronounValue =
   | "ele/dele"
@@ -62,9 +60,6 @@ type UsernameAvailabilityState =
     state: "error";
   };
 
-// =========================================================
-// CONSTANTES
-// =========================================================
 
 const PRONOUN_OPTIONS: PronounOption[] = [
   {
@@ -91,11 +86,11 @@ const PRONOUN_OPTIONS: PronounOption[] = [
 
 const USERNAME_PATTERN = /^[A-Za-z0-9._]+$/;
 
-// =========================================================
-// FIRST ACCESS
-// =========================================================
 
+// Primeiros dados da conta e preferências de identificação.
 export default function FirstAccess() {
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const { onInputFocus, onScroll } = useKeyboardScroll(scrollRef);
   const { signOut, restore } = useSession();
   const [registeredName, setRegisteredName] =
     useState("Seu nome");
@@ -130,9 +125,6 @@ export default function FirstAccess() {
 
   const usernameCheckIdRef = useRef(0);
 
-  // =======================================================
-  // USUÁRIO AUTENTICADO
-  // =======================================================
 
   useEffect(() => {
     async function loadCurrentUser() {
@@ -151,9 +143,6 @@ export default function FirstAccess() {
     void loadCurrentUser();
   }, []);
 
-  // =======================================================
-  // VALORES DERIVADOS
-  // =======================================================
 
   const normalizedUsername = username
     .trim()
@@ -187,9 +176,6 @@ export default function FirstAccess() {
     return "";
   }, [pronouns, useCustomPronouns]);
 
-  // =======================================================
-  // VALIDAÇÃO
-  // =======================================================
 
   const validationMessage = useMemo(() => {
     const name = displayName.trim();
@@ -244,9 +230,6 @@ export default function FirstAccess() {
     usernameAvailability,
   ]);
 
-  // =======================================================
-  // VERIFICAÇÃO DO USERNAME
-  // =======================================================
 
   useEffect(() => {
     usernameCheckIdRef.current += 1;
@@ -324,10 +307,8 @@ export default function FirstAccess() {
     usernameHasValidFormat,
   ]);
 
-  // =======================================================
-  // EVENTOS
-  // =======================================================
 
+  // Atualiza o nome de usuário durante o cadastro.
   function handleUsernameChange(
     value: string,
   ) {
@@ -359,6 +340,7 @@ export default function FirstAccess() {
     setErrorMessage("");
   }
 
+  // Valida e salva as informações iniciais.
   async function handleContinue() {
     if (validationMessage) {
       setErrorMessage(validationMessage);
@@ -411,430 +393,283 @@ export default function FirstAccess() {
     }
   }
 
+  // Sai da conta antes de concluir o cadastro.
   async function handleLogout() {
     await signOut();
     router.replace("/login/Login");
   }
 
-  // =======================================================
-  // INTERFACE
-  // =======================================================
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: Colors.pageBackground }}>
-    <KeyboardAvoidingView
-      style={styles.keyboardView}
-      behavior={
-        Platform.OS === "ios"
-          ? "padding"
-          : undefined
-      }
-    >
-      <ScrollView
-        style={styles.page}
-        contentContainerStyle={
-          styles.pageContent
+    <SafeAreaView edges={["top"]} style={styles.keyboardView}>
+      <KeyboardAvoidingView
+        style={styles.keyboardView}
+        behavior={
+          Platform.OS === "ios"
+            ? "padding"
+            : undefined
         }
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
       >
-        {/* =================================================
-            TOPO
-        ================================================= */}
+        <ScrollView
+          ref={scrollRef}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          style={styles.page}
+          contentContainerStyle={
+            styles.pageContent
+          }
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
 
-        <View style={styles.topbar}>
-          <Text style={styles.logo}>
-            CONG
-          </Text>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.logoutButton,
-
-              pressed &&
-              styles.logoutButtonPressed,
-            ]}
-            onPress={handleLogout}
-            disabled={isSaving}
-            accessibilityRole="button"
-            accessibilityLabel="Sair"
-          >
-            <MaterialIcons
-              name="logout"
-              size={18}
-              color={Colors.navy}
-            />
-          </Pressable>
-        </View>
-
-        {/* =================================================
-            INTRODUÇÃO
-        ================================================= */}
-
-        <View style={styles.intro}>
-          <Text style={styles.kicker}>
-            PRIMEIRO ACESSO
-          </Text>
-
-          <View style={styles.helloBlock}>
-            <Text style={styles.helloText}>
-              Oi, eu sou
-              {displayArticle
-                ? ` ${displayArticle}`
-                : ""}
+          <View style={styles.topbar}>
+            <Text style={styles.logo}>
+              CONG
             </Text>
 
-            <View style={styles.nameSlot}>
-              <TextInput
-                style={styles.nameInput}
-                value={displayName}
-                onChangeText={(value) => {
-                  setDisplayName(value);
-                  setErrorMessage("");
-                }}
-                placeholder="seu nome aqui"
-                placeholderTextColor={
-                  Colors.primaryDark
-                }
-                maxLength={60}
-                autoCapitalize="words"
-                autoCorrect={false}
-                returnKeyType="next"
-                accessibilityLabel="Como você gostaria de ser chamado?"
-              />
+            <Pressable
+              style={({ pressed }) => [
+                styles.logoutButton,
 
-              <View
-                style={
-                  styles.nameUnderline
-                }
-              >
-                <View
-                  style={
-                    styles.nameUnderlineAccent
-                  }
-                />
-
-                <View
-                  style={
-                    styles.nameUnderlinePrimary
-                  }
-                />
-              </View>
-            </View>
-          </View>
-
-          {!displayName.trim() && (
-            <View style={styles.nameHint}>
+                pressed &&
+                styles.logoutButtonPressed,
+              ]}
+              onPress={handleLogout}
+              disabled={isSaving}
+              accessibilityRole="button"
+              accessibilityLabel="Sair"
+            >
               <MaterialIcons
-                name="chevron-right"
-                size={17}
-                color={Colors.accentDark}
+                name="logout"
+                size={18}
+                color={Colors.navy}
               />
-
-              <Text
-                style={styles.nameHintText}
-              >
-                Digite o nome que você quer
-                usar na CONG.
-              </Text>
-            </View>
-          )}
-
-          <Text
-            style={styles.registeredName}
-          >
-            Seu cadastro continua vinculado a{" "}
-            <Text
-              style={
-                styles.registeredNameStrong
-              }
-            >
-              {registeredName}
-            </Text>
-            . Aqui você escolhe apenas como
-            quer aparecer. Seu nome de exibição
-            pode se repetir; o @ é o
-            identificador único da sua conta.
-          </Text>
-
-          <View style={styles.bandMoment}>
-            <View style={styles.bandDot} />
-
-            <Text style={styles.bandText}>
-              Seu lugar no bando CONG começa
-              aqui.
-            </Text>
+            </Pressable>
           </View>
 
-          <Image
-            source={require(
-              "../../../assets/images/Cong_Pensativo.png"
-            )}
-            style={styles.mascot}
-            resizeMode="contain"
-          />
-        </View>
 
-        {/* =================================================
-            CARD
-        ================================================= */}
-
-        <View style={styles.formCard}>
-          <View style={styles.formHeading}>
-            <View style={styles.stepBadge}>
-              <Text
-                style={styles.stepBadgeText}
-              >
-                1 de 2
-              </Text>
-            </View>
-
-            <View
-              style={
-                styles.formHeadingContent
-              }
-            >
-              <Text style={styles.formTitle}>
-                Antes de começar
-              </Text>
-
-              <Text
-                style={
-                  styles.formDescription
-                }
-              >
-                Três escolhas rápidas para
-                deixar seu perfil com a sua
-                cara.
-              </Text>
-            </View>
-          </View>
-
-          {/* ===============================================
-              PRONOMES
-          =============================================== */}
-
-          <View style={styles.fieldset}>
-            <Text style={styles.fieldLabel}>
-              Quais pronomes você usa?
+          <View style={styles.intro}>
+            <Text style={styles.kicker}>
+              PRIMEIRO ACESSO
             </Text>
 
-            <View style={styles.chipGrid}>
-              {PRONOUN_OPTIONS.map(
-                (option) => {
-                  const selected =
-                    !useCustomPronouns &&
-                    pronouns !== undefined &&
-                    pronouns ===
-                    option.value;
+            <View style={styles.helloBlock}>
+              <Text style={styles.helloText}>
+                Oi, eu sou
+                {displayArticle
+                  ? ` ${displayArticle}`
+                  : ""}
+              </Text>
 
-                  return (
-                    <Pressable
-                      key={option.id}
-                      style={({ pressed }) => [
-                        styles.choiceChip,
-
-                        selected &&
-                        styles.choiceChipSelected,
-
-                        pressed &&
-                        styles.choiceChipPressed,
-                      ]}
-                      onPress={() =>
-                        handlePronoun(
-                          option,
-                        )
-                      }
-                      accessibilityRole="button"
-                      accessibilityState={{
-                        selected,
-                      }}
-                    >
-                      {selected && (
-                        <MaterialIcons
-                          name="check"
-                          size={15}
-                          color={
-                            Colors.primaryDark
-                          }
-                        />
-                      )}
-
-                      <Text
-                        style={[
-                          styles.choiceChipText,
-
-                          selected &&
-                          styles.choiceChipTextSelected,
-                        ]}
-                      >
-                        {option.label}
-                      </Text>
-                    </Pressable>
-                  );
-                },
-              )}
-
-              <Pressable
-                style={({ pressed }) => [
-                  styles.choiceChip,
-
-                  useCustomPronouns &&
-                  styles.choiceChipSelected,
-
-                  pressed &&
-                  styles.choiceChipPressed,
-                ]}
-                onPress={
-                  handleCustomPronouns
-                }
-                accessibilityRole="button"
-                accessibilityState={{
-                  selected:
-                    useCustomPronouns,
-                }}
-              >
-                {useCustomPronouns && (
-                  <MaterialIcons
-                    name="check"
-                    size={15}
-                    color={
-                      Colors.primaryDark
-                    }
-                  />
-                )}
-
-                <Text
-                  style={[
-                    styles.choiceChipText,
-
-                    useCustomPronouns &&
-                    styles.choiceChipTextSelected,
-                  ]}
-                >
-                  Outro
-                </Text>
-              </Pressable>
-            </View>
-
-            {useCustomPronouns && (
-              <View
-                style={
-                  styles.customPronouns
-                }
-              >
-                <Text
-                  style={
-                    styles.customPronounsLabel
-                  }
-                >
-                  Como devemos mostrar?
-                </Text>
-
+              <View style={styles.nameSlot}>
                 <TextInput
-                  style={
-                    styles.customPronounsInput
-                  }
-                  value={customPronouns}
+                  onFocus={onInputFocus}
+                  multiline={false}
+                  textAlignVertical="center"
+                  maxFontSizeMultiplier={1.25}
+                  style={styles.nameInput}
+                  value={displayName}
                   onChangeText={(value) => {
-                    setCustomPronouns(
-                      value,
-                    );
+                    setDisplayName(value);
                     setErrorMessage("");
                   }}
-                  placeholder="Ex.: ela/dela"
+                  placeholder="seu nome aqui"
+                  placeholderTextColor={
+                    Colors.primaryDark
+                  }
                   maxLength={60}
-                  autoCapitalize="none"
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                  returnKeyType="next"
+                  accessibilityLabel="Como você gostaria de ser chamado?"
                 />
+
+                <View
+                  style={
+                    styles.nameUnderline
+                  }
+                >
+                  <View
+                    style={
+                      styles.nameUnderlineAccent
+                    }
+                  />
+
+                  <View
+                    style={
+                      styles.nameUnderlinePrimary
+                    }
+                  />
+                </View>
               </View>
-            )}
-          </View>
-
-          {/* ===============================================
-              USERNAME
-          =============================================== */}
-
-          <View style={styles.fieldBlock}>
-            <Text style={styles.fieldLabel}>
-              Escolha seu @
-            </Text>
-
-            <Text
-              style={
-                styles.fieldDescription
-              }
-            >
-              Ele identifica seu perfil
-              público na comunidade.
-            </Text>
-
-            <View
-              style={[
-                styles.usernameField,
-
-                usernameAvailability.state ===
-                "available" &&
-                styles.usernameFieldAvailable,
-
-                usernameAvailability.state ===
-                "unavailable" &&
-                styles.usernameFieldUnavailable,
-              ]}
-            >
-              <Text style={styles.atSign}>
-                @
-              </Text>
-
-              <TextInput
-                style={
-                  styles.usernameInput
-                }
-                value={username}
-                onChangeText={
-                  handleUsernameChange
-                }
-                placeholder="seu.usuario"
-                autoCapitalize="none"
-                autoCorrect={false}
-                maxLength={30}
-              />
             </View>
 
-            <View
-              style={
-                styles.usernameStatus
-              }
-            >
-              {usernameAvailability.state ===
-                "checking" && (
-                  <View
-                    style={
-                      styles.statusContent
-                    }
-                  >
-                    <ActivityIndicator
-                      size="small"
-                      color={Colors.primary}
-                    />
+            {!displayName.trim() && (
+              <View style={styles.nameHint}>
+                <MaterialIcons
+                  name="chevron-right"
+                  size={17}
+                  color={Colors.accentDark}
+                />
 
-                    <Text
-                      style={
-                        styles.statusChecking
-                      }
-                    >
-                      Verificando
-                      disponibilidade...
-                    </Text>
-                  </View>
+                <Text
+                  style={styles.nameHintText}
+                >
+                  Digite o nome que você quer
+                  usar na CONG.
+                </Text>
+              </View>
+            )}
+
+            <Text
+              style={styles.registeredName}
+            >
+              Seu cadastro continua vinculado a{" "}
+              <Text
+                style={
+                  styles.registeredNameStrong
+                }
+              >
+                {registeredName}
+              </Text>
+              . Aqui você escolhe apenas como
+              quer aparecer. Seu nome de exibição
+              pode se repetir; o @ é o
+              identificador único da sua conta.
+            </Text>
+
+            <View style={styles.bandMoment}>
+              <View style={styles.bandDot} />
+
+              <Text style={styles.bandText}>
+                Seu lugar no bando CONG começa
+                aqui.
+              </Text>
+            </View>
+
+            <Image
+              source={require(
+                "../../../assets/images/Cong_Pensativo.png"
+              )}
+              style={styles.mascot}
+              resizeMode="contain"
+            />
+          </View>
+
+
+          <View style={styles.formCard}>
+            <View style={styles.formHeading}>
+              <View style={styles.stepBadge}>
+                <Text
+                  style={styles.stepBadgeText}
+                >
+                  1 de 2
+                </Text>
+              </View>
+
+              <View
+                style={
+                  styles.formHeadingContent
+                }
+              >
+                <Text style={styles.formTitle}>
+                  Antes de começar
+                </Text>
+
+                <Text
+                  style={
+                    styles.formDescription
+                  }
+                >
+                  Três escolhas rápidas para
+                  deixar seu perfil com a sua
+                  cara.
+                </Text>
+              </View>
+            </View>
+
+
+            <View style={styles.fieldset}>
+              <Text style={styles.fieldLabel}>
+                Quais pronomes você usa?
+              </Text>
+
+              <View style={styles.chipGrid}>
+                {PRONOUN_OPTIONS.map(
+                  (option) => {
+                    const selected =
+                      !useCustomPronouns &&
+                      pronouns !== undefined &&
+                      pronouns ===
+                      option.value;
+
+                    return (
+                      <Pressable
+                        key={option.id}
+                        style={({ pressed }) => [
+                          styles.choiceChip,
+
+                          selected &&
+                          styles.choiceChipSelected,
+
+                          pressed &&
+                          styles.choiceChipPressed,
+                        ]}
+                        onPress={() =>
+                          handlePronoun(
+                            option,
+                          )
+                        }
+                        accessibilityRole="button"
+                        accessibilityState={{
+                          selected,
+                        }}
+                      >
+                        {selected && (
+                          <MaterialIcons
+                            name="check"
+                            size={15}
+                            color={
+                              Colors.primaryDark
+                            }
+                          />
+                        )}
+
+                        <Text
+                          style={[
+                            styles.choiceChipText,
+
+                            selected &&
+                            styles.choiceChipTextSelected,
+                          ]}
+                        >
+                          {option.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  },
                 )}
 
-              {usernameAvailability.state ===
-                "available" && (
-                  <View
-                    style={
-                      styles.statusContent
-                    }
-                  >
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.choiceChip,
+
+                    useCustomPronouns &&
+                    styles.choiceChipSelected,
+
+                    pressed &&
+                    styles.choiceChipPressed,
+                  ]}
+                  onPress={
+                    handleCustomPronouns
+                  }
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    selected:
+                      useCustomPronouns,
+                  }}
+                >
+                  {useCustomPronouns && (
                     <MaterialIcons
                       name="check"
                       size={15}
@@ -842,154 +677,289 @@ export default function FirstAccess() {
                         Colors.primaryDark
                       }
                     />
+                  )}
 
-                    <Text
-                      style={
-                        styles.statusAvailable
-                      }
-                    >
-                      @
-                      {
-                        usernameAvailability.username
-                      }{" "}
-                      está disponível.
-                    </Text>
-                  </View>
-                )}
-
-              {usernameAvailability.state ===
-                "unavailable" && (
-                  <View
-                    style={
-                      styles.statusContent
-                    }
-                  >
-                    <MaterialIcons
-                      name="close"
-                      size={15}
-                      color={
-                        Colors.dangerDark
-                      }
-                    />
-
-                    <Text
-                      style={
-                        styles.statusUnavailable
-                      }
-                    >
-                      @
-                      {
-                        usernameAvailability.username
-                      }{" "}
-                      já está em uso.
-                    </Text>
-                  </View>
-                )}
-
-              {usernameAvailability.state ===
-                "error" && (
                   <Text
-                    style={
-                      styles.statusChecking
-                    }
+                    style={[
+                      styles.choiceChipText,
+
+                      useCustomPronouns &&
+                      styles.choiceChipTextSelected,
+                    ]}
                   >
-                    Não foi possível verificar
-                    agora.
+                    Outro
                   </Text>
-                )}
-            </View>
+                </Pressable>
+              </View>
 
-            <Text
-              style={
-                styles.fieldFootnote
-              }
-            >
-              Letras, números, ponto e
-              underline. Você poderá editar
-              depois.
-            </Text>
-          </View>
-
-          {/* ===============================================
-              ERRO
-          =============================================== */}
-
-          {errorMessage ? (
-            <View style={styles.error}>
-              <MaterialIcons
-                name="error-outline"
-                size={18}
-                color={
-                  Colors.dangerDark
-                }
-              />
-
-              <Text
-                style={styles.errorText}
-              >
-                {errorMessage}
-              </Text>
-            </View>
-          ) : null}
-
-          {/* ===============================================
-              CONTINUAR
-          =============================================== */}
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.continueButton,
-
-              pressed &&
-              styles.continueButtonPressed,
-
-              isSaving &&
-              styles.continueButtonDisabled,
-            ]}
-            onPress={() =>
-              void handleContinue()
-            }
-            disabled={isSaving}
-            accessibilityRole="button"
-          >
-            {isSaving ? (
-              <ActivityIndicator
-                size="small"
-                color={Colors.white}
-              />
-            ) : (
-              <>
-                <Text
+              {useCustomPronouns && (
+                <View
                   style={
-                    styles.continueButtonText
+                    styles.customPronouns
                   }
                 >
-                  Continuar
+                  <Text
+                    style={
+                      styles.customPronounsLabel
+                    }
+                  >
+                    Como devemos mostrar?
+                  </Text>
+
+                  <TextInput
+                    onFocus={onInputFocus}
+                    multiline={false}
+                    textAlignVertical="center"
+
+                    maxFontSizeMultiplier={1.25}
+                    style={
+                      styles.customPronounsInput
+                    }
+                    value={customPronouns}
+                    onChangeText={(value) => {
+                      setCustomPronouns(
+                        value,
+                      );
+                      setErrorMessage("");
+                    }}
+                    placeholder="Ex.: ela/dela"
+                    maxLength={60}
+                    autoCapitalize="none"
+                  />
+                </View>
+              )}
+            </View>
+
+
+            <View style={styles.fieldBlock}>
+              <Text style={styles.fieldLabel}>
+                Escolha seu @
+              </Text>
+
+              <Text
+                style={
+                  styles.fieldDescription
+                }
+              >
+                Ele identifica seu perfil
+                público na comunidade.
+              </Text>
+
+              <View
+                style={[
+                  styles.usernameField,
+
+                  usernameAvailability.state ===
+                  "available" &&
+                  styles.usernameFieldAvailable,
+
+                  usernameAvailability.state ===
+                  "unavailable" &&
+                  styles.usernameFieldUnavailable,
+                ]}
+              >
+                <Text style={styles.atSign}>
+                  @
                 </Text>
 
+                <TextInput
+                  onFocus={onInputFocus}
+                  multiline={false}
+                  textAlignVertical="center"
+
+                  maxFontSizeMultiplier={1.25}
+                  style={
+                    styles.usernameInput
+                  }
+                  value={username}
+                  onChangeText={
+                    handleUsernameChange
+                  }
+                  placeholder="seu.usuario"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  maxLength={30}
+                />
+              </View>
+
+              <View
+                style={
+                  styles.usernameStatus
+                }
+              >
+                {usernameAvailability.state ===
+                  "checking" && (
+                    <View
+                      style={
+                        styles.statusContent
+                      }
+                    >
+                      <ActivityIndicator
+                        size="small"
+                        color={Colors.primary}
+                      />
+
+                      <Text
+                        style={
+                          styles.statusChecking
+                        }
+                      >
+                        Verificando
+                        disponibilidade...
+                      </Text>
+                    </View>
+                  )}
+
+                {usernameAvailability.state ===
+                  "available" && (
+                    <View
+                      style={
+                        styles.statusContent
+                      }
+                    >
+                      <MaterialIcons
+                        name="check"
+                        size={15}
+                        color={
+                          Colors.primaryDark
+                        }
+                      />
+
+                      <Text
+                        style={
+                          styles.statusAvailable
+                        }
+                      >
+                        @
+                        {
+                          usernameAvailability.username
+                        }{" "}
+                        está disponível.
+                      </Text>
+                    </View>
+                  )}
+
+                {usernameAvailability.state ===
+                  "unavailable" && (
+                    <View
+                      style={
+                        styles.statusContent
+                      }
+                    >
+                      <MaterialIcons
+                        name="close"
+                        size={15}
+                        color={
+                          Colors.dangerDark
+                        }
+                      />
+
+                      <Text
+                        style={
+                          styles.statusUnavailable
+                        }
+                      >
+                        @
+                        {
+                          usernameAvailability.username
+                        }{" "}
+                        já está em uso.
+                      </Text>
+                    </View>
+                  )}
+
+                {usernameAvailability.state ===
+                  "error" && (
+                    <Text
+                      style={
+                        styles.statusChecking
+                      }
+                    >
+                      Não foi possível verificar
+                      agora.
+                    </Text>
+                  )}
+              </View>
+
+              <Text
+                style={
+                  styles.fieldFootnote
+                }
+              >
+                Letras, números, ponto e
+                underline. Você poderá editar
+                depois.
+              </Text>
+            </View>
+
+
+            {errorMessage ? (
+              <View style={styles.error}>
                 <MaterialIcons
-                  name="arrow-forward"
-                  size={19}
+                  name="error-outline"
+                  size={18}
+                  color={
+                    Colors.dangerDark
+                  }
+                />
+
+                <Text
+                  style={styles.errorText}
+                >
+                  {errorMessage}
+                </Text>
+              </View>
+            ) : null}
+
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.continueButton,
+
+                pressed &&
+                styles.continueButtonPressed,
+
+                isSaving &&
+                styles.continueButtonDisabled,
+              ]}
+              onPress={() =>
+                void handleContinue()
+              }
+              disabled={isSaving}
+              accessibilityRole="button"
+            >
+              {isSaving ? (
+                <ActivityIndicator
+                  size="small"
                   color={Colors.white}
                 />
-              </>
-            )}
-          </Pressable>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+              ) : (
+                <>
+                  <Text
+                    style={
+                      styles.continueButtonText
+                    }
+                  >
+                    Continuar
+                  </Text>
+
+                  <MaterialIcons
+                    name="arrow-forward"
+                    size={19}
+                    color={Colors.white}
+                  />
+                </>
+              )}
+            </Pressable>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-// =========================================================
-// ESTILOS
-// =========================================================
 
 const styles = StyleSheet.create({
-  // =========================================================
-  // PÁGINA
-  // =========================================================
 
   keyboardView: {
     flex: 1,
@@ -1006,9 +976,6 @@ const styles = StyleSheet.create({
     paddingBottom: 56,
   },
 
-  // =========================================================
-  // TOPO
-  // =========================================================
 
   topbar: {
     minHeight: 66,
@@ -1047,9 +1014,6 @@ const styles = StyleSheet.create({
     opacity: 0.72,
   },
 
-  // =========================================================
-  // INTRODUÇÃO
-  // =========================================================
 
   intro: {
     paddingHorizontal: 20,
@@ -1067,9 +1031,6 @@ const styles = StyleSheet.create({
     letterSpacing: 1.4,
   },
 
-  // =========================================================
-  // "OI, EU SOU..."
-  // =========================================================
 
   helloBlock: {
     width: "100%",
@@ -1092,6 +1053,7 @@ const styles = StyleSheet.create({
   },
 
   nameInput: {
+    paddingVertical: 0,
     width: "100%",
 
     paddingHorizontal: 0,
@@ -1179,9 +1141,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodyBold,
   },
 
-  // =========================================================
-  // BANDO CONG
-  // =========================================================
 
   bandMoment: {
     alignSelf: "flex-start",
@@ -1220,9 +1179,6 @@ const styles = StyleSheet.create({
     fontSize: Fonts.xs,
   },
 
-  // =========================================================
-  // MASCOTE
-  // =========================================================
 
   mascot: {
     width: 122,
@@ -1240,9 +1196,6 @@ const styles = StyleSheet.create({
     ],
   },
 
-  // =========================================================
-  // CARD
-  // =========================================================
 
   formCard: {
     marginHorizontal: 10,
@@ -1268,9 +1221,6 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
 
-  // =========================================================
-  // CABEÇALHO DO CARD
-  // =========================================================
 
   formHeading: {
     flexDirection: "row",
@@ -1323,9 +1273,6 @@ const styles = StyleSheet.create({
     lineHeight: 21,
   },
 
-  // =========================================================
-  // PRONOMES
-  // =========================================================
 
   fieldset: {
     width: "100%",
@@ -1387,9 +1334,6 @@ const styles = StyleSheet.create({
     color: Colors.primaryDark,
   },
 
-  // =========================================================
-  // PRONOMES PERSONALIZADOS
-  // =========================================================
 
   customPronouns: {
     marginTop: 14,
@@ -1423,9 +1367,6 @@ const styles = StyleSheet.create({
     fontSize: Fonts.md,
   },
 
-  // =========================================================
-  // USERNAME
-  // =========================================================
 
   fieldBlock: {
     marginTop: 26,
@@ -1489,9 +1430,6 @@ const styles = StyleSheet.create({
     fontSize: Fonts.md,
   },
 
-  // =========================================================
-  // STATUS DO USERNAME
-  // =========================================================
 
   usernameStatus: {
     minHeight: 20,
@@ -1544,9 +1482,6 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
 
-  // =========================================================
-  // ERRO
-  // =========================================================
 
   error: {
     marginTop: 20,
@@ -1578,9 +1513,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  // =========================================================
-  // CONTINUAR
-  // =========================================================
 
   continueButton: {
     width: "100%",

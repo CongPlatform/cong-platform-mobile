@@ -1,30 +1,30 @@
-import { MaterialIcons } from "@react-native-vector-icons/material-icons";
+import type { ScrollViewInstance, TextInputInstance, ViewInstance } from "react-native";
+import { useKeyboardScroll } from "@/hooks/useKeyboardScroll";
+import { Colors } from "@/constants/Colors";
+import { Fonts } from "@/constants/Fonts";
+import { useAuthentication } from "@/hooks/useAuthentication";
+import { ApiError } from "@/services/api";
+import { analysePasswordStrength, MIN_PASSWORD_LENGTH } from "@/utils/passwordSecurity";
+import MaterialIcons from "@/components/ui/CongIcon";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
-
+import { useMemo, useRef, useState, type ComponentProps } from "react";
 import {
+  ActivityIndicator,
   Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
-  StyleSheet,
 } from "react-native";
-
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { Colors } from "@/constants/Colors";
-import { Fonts } from "@/constants/Fonts";
-import { useAuthentication } from "@/hooks/useAuthentication";
-import { ApiError } from "@/services/api";
-
-// ==================================================
-// TIPOS
-// ==================================================
+type RegisterStep = 1 | 2 | 3;
+type ModalKind = "passwordHelp" | "conduct" | "privacy" | null;
 
 type RegisterFormData = {
   fullName: string;
@@ -35,23 +35,7 @@ type RegisterFormData = {
   privacyAccepted: boolean;
 };
 
-type RegisterErrors = Partial<
-  Record<
-    | "fullName"
-    | "email"
-    | "password"
-    | "confirmPassword"
-    | "conductAccepted"
-    | "privacyAccepted",
-    string
-  >
->;
-
-type DocumentType = "conduct" | "privacy";
-
-// ==================================================
-// ESTADO INICIAL
-// ==================================================
+type RegisterErrors = Partial<Record<keyof RegisterFormData, string>>;
 
 const initialFormData: RegisterFormData = {
   fullName: "",
@@ -62,1103 +46,557 @@ const initialFormData: RegisterFormData = {
   privacyAccepted: false,
 };
 
-// ==================================================
-// COMPONENTE
-// ==================================================
+const STEP_TITLES: Record<RegisterStep, string> = {
+  1: "Comece por aqui",
+  2: "Proteja sua conta",
+  3: "Só falta isso",
+};
 
+const STEP_DESCRIPTIONS: Record<RegisterStep, string> = {
+  1: "Informe seus dados básicos para começar.",
+  2: "Use pelo menos 10 caracteres. A CONG também avisa quando a combinação está previsível.",
+  3: "Leia os documentos e confirme que está de acordo.",
+};
+
+// Cadastro em etapas com validação dos dados.
 export default function Register() {
   const { signUp } = useAuthentication();
-  const [formData, setFormData] =
-    useState<RegisterFormData>(initialFormData);
+  const [step, setStep] = useState<RegisterStep>(1);
+  const [formData, setFormData] = useState(initialFormData);
+  const [errors, setErrors] = useState<RegisterErrors>({});
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [activeModal, setActiveModal] = useState<ModalKind>(null);
+  const [conductOpened, setConductOpened] = useState(false);
+  const [privacyOpened, setPrivacyOpened] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionError, setSubmissionError] = useState("");
+  const fullNameRef = useRef<TextInputInstance>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const confirmPasswordRef = useRef<TextInputInstance>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const { onInputFocus, onScroll } = useKeyboardScroll(scrollRef);
 
-  const [errors, setErrors] =
-    useState<RegisterErrors>({});
-
-  const [showPassword, setShowPassword] =
-    useState(false);
-
-  const [showConfirmPassword, setShowConfirmPassword] =
-    useState(false);
-
-  const [documentModal, setDocumentModal] =
-    useState<DocumentType | null>(null);
-
-  const [conductOpened, setConductOpened] =
-    useState(false);
-
-  const [privacyOpened, setPrivacyOpened] =
-    useState(false);
-
-  const [isSubmitting, setIsSubmitting] =
-    useState(false);
-
-  const [submissionError, setSubmissionError] =
-    useState("");
-
-  // ==================================================
-  // REGRAS DA SENHA
-  // ==================================================
-
-  const passwordChecks = useMemo(
-    () => ({
-      length: formData.password.length >= 10,
-      uppercase: /[A-Z]/.test(formData.password),
-      lowercase: /[a-z]/.test(formData.password),
-      number: /\d/.test(formData.password),
-      symbol: /[^A-Za-z0-9]/.test(formData.password),
-      noSpaces: !/\s/.test(formData.password),
-    }),
-    [formData.password],
+  const passwordAnalysis = useMemo(
+    () =>
+      analysePasswordStrength(formData.password, {
+        fullName: formData.fullName,
+        email: formData.email,
+      }),
+    [formData.email, formData.fullName, formData.password],
   );
 
-  const passwordIsValid =
-    passwordChecks.length &&
-    passwordChecks.uppercase &&
-    passwordChecks.lowercase &&
-    passwordChecks.number &&
-    passwordChecks.symbol &&
-    passwordChecks.noSpaces;
-
-  // ==================================================
-  // ATUALIZAÇÃO DO FORMULÁRIO
-  // ==================================================
+  const passwordIsValid = passwordAnalysis.isAcceptable;
 
   function updateField<K extends keyof RegisterFormData>(
     field: K,
     value: RegisterFormData[K],
   ) {
-    setFormData((current) => ({
-      ...current,
-      [field]: value,
-    }));
-
-    setErrors((current) => ({
-      ...current,
-      [field]: undefined,
-    }));
-
+    setFormData((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: undefined }));
     setSubmissionError("");
   }
 
-  // ==================================================
-  // VALIDAÇÃO
-  // ==================================================
+  // Confere os campos exigidos em cada etapa.
+  function validateStep(target: RegisterStep) {
+    const next: RegisterErrors = {};
 
-  function validateForm() {
-    const nextErrors: RegisterErrors = {};
-
-    if (formData.fullName.trim().length < 2) {
-      nextErrors.fullName =
-        "Informe seu nome completo.";
+    if (target === 1) {
+      const name = formData.fullName.trim();
+      if (name.length < 2) next.fullName = "Informe seu nome completo.";
+      if (name.length > 100) next.fullName = "O nome deve ter no máximo 100 caracteres.";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+        next.email = "Digite um e-mail válido.";
+      }
     }
 
-    if (
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
-        formData.email.trim(),
-      )
-    ) {
-      nextErrors.email =
-        "Informe um e-mail válido.";
+    if (target === 2) {
+      if (formData.password.length < MIN_PASSWORD_LENGTH) {
+        next.password = `A senha deve ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`;
+      } else if (passwordAnalysis.personalInfoDetected) {
+        next.password = "Evite usar seu nome, sobrenome, usuário ou e-mail na senha.";
+      } else if (!passwordIsValid) {
+        next.password = "Essa senha ainda está muito fraca. Escolha uma combinação menos previsível.";
+      }
+      if (!formData.confirmPassword) {
+        next.confirmPassword = "Confirme sua senha.";
+      } else if (formData.confirmPassword !== formData.password) {
+        next.confirmPassword = "As senhas precisam ser iguais.";
+      }
     }
 
-    if (!passwordIsValid) {
-      nextErrors.password =
-        "A senha ainda não atende aos requisitos.";
+    if (target === 3) {
+      if (!formData.conductAccepted) {
+        next.conductAccepted = "Leia e aceite o Código de Conduta para continuar.";
+      }
+      if (!formData.privacyAccepted) {
+        next.privacyAccepted = "Leia e aceite as informações de privacidade para continuar.";
+      }
     }
 
-    if (
-      formData.confirmPassword !==
-      formData.password
-    ) {
-      nextErrors.confirmPassword =
-        "As senhas não coincidem.";
+    setErrors(next);
+    const firstError = Object.keys(next)[0];
+    const refs: Record<string, typeof fullNameRef> = {
+      fullName: fullNameRef,
+      email: emailRef,
+      password: passwordRef,
+      confirmPassword: confirmPasswordRef,
+    };
+    if (firstError) {
+      if (refs[firstError]) {
+        setTimeout(() => refs[firstError]?.current?.focus(), 80);
+      } else {
+        scrollRef.current?.scrollToEnd({ animated: true });
+      }
     }
-
-    if (!formData.conductAccepted) {
-      nextErrors.conductAccepted =
-        "Leia e aceite o Código de Conduta.";
-    }
-
-    if (!formData.privacyAccepted) {
-      nextErrors.privacyAccepted =
-        "Leia e aceite as informações de privacidade.";
-    }
-
-    setErrors(nextErrors);
-
-    return Object.keys(nextErrors).length === 0;
+    return !firstError;
   }
 
-  // ==================================================
-  // DOCUMENTOS
-  // ==================================================
-
-  function openDocument(type: DocumentType) {
-    if (type === "conduct") {
-      setConductOpened(true);
-    }
-
-    if (type === "privacy") {
-      setPrivacyOpened(true);
-    }
-
-    setDocumentModal(type);
+  function openModal(kind: Exclude<ModalKind, null>) {
+    if (kind === "conduct") setConductOpened(true);
+    if (kind === "privacy") setPrivacyOpened(true);
+    setActiveModal(kind);
   }
 
-  function acceptDocument() {
-    if (documentModal === "conduct") {
-      updateField("conductAccepted", true);
-    }
-
-    if (documentModal === "privacy") {
-      updateField("privacyAccepted", true);
-    }
-
-    setDocumentModal(null);
+  // Registra a aceitação dos documentos.
+  function acceptModal() {
+    if (activeModal === "conduct") updateField("conductAccepted", true);
+    if (activeModal === "privacy") updateField("privacyAccepted", true);
+    setActiveModal(null);
   }
 
-  // ==================================================
-  // CADASTRO
-  // ==================================================
+  // Avança ou envia o cadastro após a validação.
+  async function handleContinue() {
+    setSubmissionError("");
 
-  async function handleRegister() {
-    if (!validateForm()) {
+    if (step < 3) {
+      if (validateStep(step)) setStep((step + 1) as RegisterStep);
       return;
     }
 
+    if (!validateStep(3)) return;
+
     try {
       setIsSubmitting(true);
-      setSubmissionError("");
+      const normalizedEmail = formData.email.trim().toLowerCase();
 
-      const normalizedEmail = formData.email
-        .trim()
-        .toLowerCase();
       await signUp({
-        name: formData.fullName,
+        name: formData.fullName.trim(),
         email: normalizedEmail,
         password: formData.password,
       });
 
       router.replace({
         pathname: "/emailverification/EmailVerification",
-        params: {
-          email: normalizedEmail,
-        },
+        params: { email: normalizedEmail },
       });
-
     } catch (error) {
-      console.error(
-        "Erro ao criar conta:",
-        error,
-      );
-
       if (error instanceof ApiError) {
         if (error.status === 409) {
-          setSubmissionError(
-            "Já existe uma conta cadastrada com este e-mail.",
-          );
-          return;
+          setSubmissionError("Já existe uma conta usando este e-mail.");
+        } else if (error.status === 0) {
+          setSubmissionError("Não foi possível conectar ao servidor da CONG.");
+        } else if (error.status === 400) {
+          setSubmissionError("Revise os dados informados e tente novamente.");
+        } else {
+          setSubmissionError(error.message || "Não foi possível concluir o cadastro.");
         }
-
-        if (error.status === 0) {
-          setSubmissionError(
-            "Não foi possível conectar ao servidor.",
-          );
-          return;
-        }
-
-        setSubmissionError(
-          error.message ||
-          "Não foi possível criar sua conta.",
-        );
-
-        return;
+      } else {
+        setSubmissionError("Não foi possível criar sua conta.");
       }
-
-      setSubmissionError(
-        "Não foi possível criar sua conta. Tente novamente.",
-      );
     } finally {
       setIsSubmitting(false);
     }
   }
-  
-  // ==================================================
-  // NAVEGAÇÃO
-  // ==================================================
 
-  function handleBack() {
-    if (router.canGoBack()) {
-      router.back();
+  function goBack() {
+    if (step > 1) {
+      setErrors({});
+      setSubmissionError("");
+      setStep((step - 1) as RegisterStep);
       return;
     }
 
-    router.replace("/login/Login");
+    if (router.canGoBack()) router.back();
+    else router.replace("/login/Login");
   }
-
-  function handleLogin() {
-    router.replace("/login/Login");
-  }
-
-  // ==================================================
-  // RENDER
-  // ==================================================
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
       <KeyboardAvoidingView
-        style={styles.keyboard}
-        behavior={
-          Platform.OS === "ios"
-            ? "padding"
-            : undefined
-        }
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView
-          contentContainerStyle={
-            styles.contentContainer
-          }
+          ref={scrollRef}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+          contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* ==================================================
-              CABEÇALHO
-          ================================================== */}
-
-          <View style={styles.header}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.backButton,
-                pressed && styles.buttonPressed,
-              ]}
-              onPress={handleBack}
-              accessibilityRole="button"
-              accessibilityLabel="Voltar"
-            >
-              <MaterialIcons
-                name="arrow-back"
-                size={21}
-                color={Colors.ink}
-              />
+          <View style={styles.topbar}>
+            <Pressable onPress={goBack} style={styles.backButton} accessibilityLabel="Voltar">
+              <MaterialIcons name="arrow-back" size={20} color={Colors.ink} />
+              <Text style={styles.backText}>Voltar</Text>
             </Pressable>
 
-            <View style={styles.brand}>
-              <Text style={styles.brandName}>
-                CONG
-              </Text>
-
-              <Text style={styles.brandSubtitle}>
-                Conectando pessoas e organizações
-              </Text>
-            </View>
-
-            <Pressable
-              onPress={handleLogin}
-              accessibilityRole="button"
-            >
-              <Text style={styles.loginText}>
-                Já tem conta?{"\n"}
-                <Text
-                  style={styles.loginTextStrong}
-                >
-                  Entrar
-                </Text>
+            <Pressable onPress={() => router.replace("/login/Login")}>
+              <Text style={styles.loginPrompt}>
+                Já tem uma conta? <Text style={styles.loginLink}>Entrar</Text>
               </Text>
             </Pressable>
           </View>
 
-          {/* ==================================================
-              INTRODUÇÃO
-          ================================================== */}
-
-          <View style={styles.intro}>
-            <View style={styles.mascotContainer}>
-              <View style={styles.mascotGlow} />
-
+          <View style={styles.visual}>
+            <View style={styles.mascotStage}>
+              <View style={styles.mascotHalo} />
               <Image
-                source={require(
-                  "../../../assets/images/Cong.png"
-                )}
+                source={require("../../../assets/images/Cong.png")}
                 style={styles.mascot}
                 resizeMode="contain"
-                accessibilityLabel="Mascote da CONG"
               />
             </View>
-
-            <Text style={styles.eyebrow}>
-              FAÇA PARTE DA CONG
+            <Text style={styles.visualEyebrow}>CRIE SUA CONTA</Text>
+            <Text style={styles.visualTitle}>Faça parte do bando!</Text>
+            <Text style={styles.visualText}>
+              Um passo de cada vez para entrar na CONG e começar a construir seu impacto.
             </Text>
-
-            <Text style={styles.mainTitle}>
-              Crie sua conta e comece sua{" "}
-              <Text
-                style={
-                  styles.mainTitleHighlight
-                }
-              >
-                jornada.
-              </Text>
-            </Text>
-
-            <Text style={styles.mainDescription}>
-              Um único cadastro para descobrir
-              oportunidades, apoiar organizações e
-              participar de ações que geram impacto
-              real.
-            </Text>
-
-            <View style={styles.tags}>
-              <View style={styles.tag}>
-                <MaterialIcons
-                  name="lock-outline"
-                  size={14}
-                  color={Colors.primary}
-                />
-
-                <Text style={styles.tagText}>
-                  Seus dados protegidos
-                </Text>
-              </View>
-
-              <View style={styles.tag}>
-                <MaterialIcons
-                  name="favorite-border"
-                  size={14}
-                  color={Colors.primary}
-                />
-
-                <Text style={styles.tagText}>
-                  Feito para gerar impacto
-                </Text>
-              </View>
-            </View>
           </View>
 
-          {/* ==================================================
-              FORMULÁRIO
-          ================================================== */}
-
-          <View style={styles.formSurface}>
-            <View style={styles.formHeader}>
-              <View style={styles.formHeaderText}>
-                <Text style={styles.formEyebrow}>
-                  CRIAR CONTA
-                </Text>
-
-                <Text style={styles.formTitle}>
-                  Seus dados de acesso
-                </Text>
-
-                <Text
-                  style={
-                    styles.formDescription
-                  }
-                >
-                  Comece com as informações
-                  essenciais. Depois vamos conhecer
-                  melhor como você quer participar
-                  da CONG.
-                </Text>
+          <View style={styles.card}>
+            <View style={styles.cardHeader}>
+              <Text style={styles.cardBrand}>CONG</Text>
+              <View style={styles.cardTitleRow}>
+                <View style={styles.flex}>
+                  <Text style={styles.cardEyebrow}>Cadastro</Text>
+                  <Text style={styles.cardTitle}>{STEP_TITLES[step]}</Text>
+                  <Text style={styles.cardDescription}>{STEP_DESCRIPTIONS[step]}</Text>
+                </View>
+                <View style={styles.stepCount}>
+                  <Text style={styles.stepCountText}>{step} de 3</Text>
+                </View>
               </View>
 
-              <View style={styles.formIcon}>
-                <MaterialIcons
-                  name="person-add"
-                  size={23}
-                  color={Colors.ink}
-                />
+              <View style={styles.stepIndicator}>
+                {[1, 2, 3].map((item) => (
+                  <View
+                    key={item}
+                    style={[styles.stepLine, item <= step && styles.stepLineActive]}
+                  />
+                ))}
               </View>
             </View>
 
-            {/* PRIVACIDADE */}
-
-            <View style={styles.privacyBox}>
-              <MaterialIcons
-                name="lock-outline"
-                size={20}
-                color={Colors.ink}
-              />
-
-              <Text style={styles.privacyText}>
-                Seus dados são usados para criar
-                sua conta e permitir sua
-                participação na plataforma.
-              </Text>
-            </View>
-
-            {/* NOME */}
-
-            <View style={styles.field}>
-              <Text style={styles.label}>
-                Nome completo
-              </Text>
-
-              <View
-                style={[
-                  styles.inputWrapper,
-                  errors.fullName &&
-                  styles.inputWrapperError,
-                ]}
-              >
-                <MaterialIcons
-                  name="person-outline"
-                  size={20}
-                  color={Colors.primary}
-                  style={styles.inputLeadingIcon}
-                />
-
-                <TextInput
-                  style={styles.input}
+            {step === 1 && (
+              <View style={styles.stepContent}>
+                <Field
+                  onFocus={onInputFocus}
+                  label="Nome completo"
+                  inputRef={fullNameRef}
+                  icon="person-outline"
                   value={formData.fullName}
-                  onChangeText={(value) =>
-                    updateField(
-                      "fullName",
-                      value,
-                    )
-                  }
+                  onChangeText={(value) => updateField("fullName", value)}
                   placeholder="Seu nome completo"
-                  placeholderTextColor={
-                    Colors.gray500
-                  }
+                  error={errors.fullName}
                   autoCapitalize="words"
                   autoComplete="name"
-                  textContentType="name"
                 />
-              </View>
-
-              {!!errors.fullName && (
-                <Text style={styles.errorText}>
-                  {errors.fullName}
-                </Text>
-              )}
-            </View>
-
-            {/* E-MAIL */}
-
-            <View style={styles.field}>
-              <Text style={styles.label}>
-                E-mail
-              </Text>
-
-              <View
-                style={[
-                  styles.inputWrapper,
-                  errors.email &&
-                  styles.inputWrapperError,
-                ]}
-              >
-                <MaterialIcons
-                  name="mail-outline"
-                  size={20}
-                  color={Colors.primary}
-                  style={styles.inputLeadingIcon}
-                />
-
-                <TextInput
-                  style={styles.input}
+                <Field
+                  onFocus={onInputFocus}
+                  label="E-mail"
+                  inputRef={emailRef}
+                  icon="mail-outline"
                   value={formData.email}
-                  onChangeText={(value) =>
-                    updateField(
-                      "email",
-                      value,
-                    )
-                  }
+                  onChangeText={(value) => updateField("email", value)}
                   placeholder="nome@exemplo.com"
-                  placeholderTextColor={
-                    Colors.gray500
-                  }
+                  error={errors.email}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
                   autoComplete="email"
-                  textContentType="emailAddress"
                 />
-              </View>
-
-              {!!errors.email && (
-                <Text style={styles.errorText}>
-                  {errors.email}
-                </Text>
-              )}
-            </View>
-
-            {/* SENHA */}
-
-            <View style={styles.field}>
-              <Text style={styles.label}>
-                Senha
-              </Text>
-
-              <View
-                style={[
-                  styles.inputWrapper,
-                  errors.password &&
-                  styles.inputWrapperError,
-                ]}
-              >
-                <MaterialIcons
-                  name="lock-outline"
-                  size={20}
-                  color={Colors.primary}
-                  style={styles.inputLeadingIcon}
-                />
-
-                <TextInput
-                  style={styles.input}
-                  value={formData.password}
-                  onChangeText={(value) =>
-                    updateField(
-                      "password",
-                      value,
-                    )
-                  }
-                  placeholder="Crie uma senha segura"
-                  placeholderTextColor={
-                    Colors.gray500
-                  }
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="new-password"
-                  textContentType="newPassword"
-                />
-
-                <Pressable
-                  style={
-                    styles.passwordButton
-                  }
-                  onPress={() =>
-                    setShowPassword(
-                      (current) => !current,
-                    )
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    showPassword
-                      ? "Ocultar senha"
-                      : "Mostrar senha"
-                  }
-                >
-                  <MaterialIcons
-                    name={
-                      showPassword
-                        ? "visibility-off"
-                        : "visibility"
-                    }
-                    size={20}
-                    color={Colors.gray500}
-                  />
-                </Pressable>
-              </View>
-
-              {!!errors.password && (
-                <Text style={styles.errorText}>
-                  {errors.password}
-                </Text>
-              )}
-            </View>
-
-            {/* REGRAS DA SENHA */}
-
-            <View style={styles.passwordRules}>
-              <Text
-                style={
-                  styles.passwordRulesTitle
-                }
-              >
-                Sua senha precisa ter:
-              </Text>
-
-              <PasswordRule
-                valid={passwordChecks.length}
-                label="Pelo menos 10 caracteres"
-              />
-
-              <PasswordRule
-                valid={
-                  passwordChecks.uppercase
-                }
-                label="Uma letra maiúscula"
-              />
-
-              <PasswordRule
-                valid={
-                  passwordChecks.lowercase
-                }
-                label="Uma letra minúscula"
-              />
-
-              <PasswordRule
-                valid={passwordChecks.number}
-                label="Um número"
-              />
-
-              <PasswordRule
-                valid={passwordChecks.symbol}
-                label="Um caractere especial"
-              />
-
-              <PasswordRule
-                valid={
-                  passwordChecks.noSpaces
-                }
-                label="Sem espaços"
-              />
-            </View>
-
-            {/* CONFIRMAR SENHA */}
-
-            <View style={styles.field}>
-              <Text style={styles.label}>
-                Confirmar senha
-              </Text>
-
-              <View
-                style={[
-                  styles.inputWrapper,
-                  errors.confirmPassword &&
-                  styles.inputWrapperError,
-                ]}
-              >
-                <MaterialIcons
-                  name="lock-outline"
-                  size={20}
-                  color={Colors.primary}
-                  style={styles.inputLeadingIcon}
-                />
-
-                <TextInput
-                  style={styles.input}
-                  value={
-                    formData.confirmPassword
-                  }
-                  onChangeText={(value) =>
-                    updateField(
-                      "confirmPassword",
-                      value,
-                    )
-                  }
-                  placeholder="Digite a senha novamente"
-                  placeholderTextColor={
-                    Colors.gray500
-                  }
-                  secureTextEntry={
-                    !showConfirmPassword
-                  }
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="new-password"
-                  textContentType="newPassword"
-                />
-
-                <Pressable
-                  style={
-                    styles.passwordButton
-                  }
-                  onPress={() =>
-                    setShowConfirmPassword(
-                      (current) => !current,
-                    )
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    showConfirmPassword
-                      ? "Ocultar confirmação da senha"
-                      : "Mostrar confirmação da senha"
-                  }
-                >
-                  <MaterialIcons
-                    name={
-                      showConfirmPassword
-                        ? "visibility-off"
-                        : "visibility"
-                    }
-                    size={20}
-                    color={Colors.gray500}
-                  />
-                </Pressable>
-              </View>
-
-              {!!errors.confirmPassword && (
-                <Text style={styles.errorText}>
-                  {errors.confirmPassword}
-                </Text>
-              )}
-            </View>
-
-            {/* ==================================================
-                TERMOS
-            ================================================== */}
-
-            <View style={styles.acceptanceGroup}>
-              <DocumentAcceptance
-                label="Li e aceito o Código de Conduta da CONG."
-                opened={conductOpened}
-                accepted={
-                  formData.conductAccepted
-                }
-                error={
-                  errors.conductAccepted
-                }
-                onOpen={() =>
-                  openDocument("conduct")
-                }
-                onToggle={() => {
-                  if (!conductOpened) {
-                    openDocument("conduct");
-                    return;
-                  }
-
-                  updateField(
-                    "conductAccepted",
-                    !formData.conductAccepted,
-                  );
-                }}
-              />
-
-              <DocumentAcceptance
-                label="Li e aceito as informações de privacidade."
-                opened={privacyOpened}
-                accepted={
-                  formData.privacyAccepted
-                }
-                error={
-                  errors.privacyAccepted
-                }
-                onOpen={() =>
-                  openDocument("privacy")
-                }
-                onToggle={() => {
-                  if (!privacyOpened) {
-                    openDocument("privacy");
-                    return;
-                  }
-
-                  updateField(
-                    "privacyAccepted",
-                    !formData.privacyAccepted,
-                  );
-                }}
-              />
-            </View>
-
-            {!!submissionError && (
-              <View
-                style={
-                  styles.submissionError
-                }
-              >
-                <MaterialIcons
-                  name="error-outline"
-                  size={19}
-                  color={Colors.error}
-                />
-
-                <Text
-                  style={
-                    styles.submissionErrorText
-                  }
-                >
-                  {submissionError}
-                </Text>
               </View>
             )}
 
-            {/* ==================================================
-                CRIAR CONTA
-            ================================================== */}
-
-            <Pressable
-              style={({ pressed }) => [
-                styles.submitButton,
-                pressed &&
-                styles.submitButtonPressed,
-                isSubmitting &&
-                styles.submitButtonDisabled,
-              ]}
-              onPress={handleRegister}
-              disabled={isSubmitting}
-              accessibilityRole="button"
-            >
-              <Text
-                style={styles.submitButtonText}
-              >
-                {isSubmitting
-                  ? "Criando conta..."
-                  : "Criar conta"}
-              </Text>
-
-              {!isSubmitting && (
-                <MaterialIcons
-                  name="arrow-forward"
-                  size={20}
-                  color={Colors.white}
+            {step === 2 && (
+              <View style={styles.stepContent}>
+                <PasswordField
+                  onFocus={onInputFocus}
+                  label="Senha"
+                  inputRef={passwordRef}
+                  value={formData.password}
+                  onChangeText={(value) => updateField("password", value)}
+                  visible={showPassword}
+                  onToggle={() => setShowPassword((value) => !value)}
+                  placeholder="Crie uma senha segura"
+                  error={errors.password}
                 />
-              )}
-            </Pressable>
 
-            <Text style={styles.nextStepText}>
-              Depois do cadastro, vamos conhecer
-              seus interesses e como você quer
-              participar da CONG.
+                <Pressable onPress={() => openModal("passwordHelp")} style={styles.helpButton}>
+                  <MaterialIcons name="help-outline" size={18} color={Colors.primary} />
+                  <Text style={styles.helpButtonText}>Como criar uma senha resistente?</Text>
+                </Pressable>
+
+                <View style={styles.passwordRules}>
+                  <Text style={styles.passwordRulesTitle}>Regra obrigatória</Text>
+                  <PasswordRule
+                    valid={formData.password.length >= MIN_PASSWORD_LENGTH}
+                    label={`Pelo menos ${MIN_PASSWORD_LENGTH} caracteres`}
+                  />
+
+                  <View style={styles.strengthHeader}>
+                    <Text style={styles.strengthLabel}>Resistência</Text>
+                    <Text
+                      style={[
+                        styles.strengthValue,
+                        passwordAnalysis.tier >= 2
+                          ? styles.strengthValueGood
+                          : styles.strengthValueWeak,
+                      ]}
+                    >
+                      {passwordAnalysis.label}
+                    </Text>
+                  </View>
+
+                  <View style={styles.strengthBars}>
+                    {[1, 2, 3, 4].map((level) => (
+                      <View
+                        key={level}
+                        style={[
+                          styles.strengthBar,
+                          passwordAnalysis.tier >= level &&
+                          (passwordAnalysis.tier >= 2
+                            ? styles.strengthBarGood
+                            : styles.strengthBarWeak),
+                        ]}
+                      />
+                    ))}
+                  </View>
+
+                  <Text
+                    style={[
+                      styles.strengthMessage,
+                      passwordAnalysis.personalInfoDetected &&
+                      styles.strengthMessageDanger,
+                    ]}
+                  >
+                    {passwordAnalysis.message}
+                  </Text>
+                </View>
+
+                <PasswordField
+                  onFocus={onInputFocus}
+                  label="Confirmar senha"
+                  inputRef={confirmPasswordRef}
+                  value={formData.confirmPassword}
+                  onChangeText={(value) => updateField("confirmPassword", value)}
+                  visible={showConfirmPassword}
+                  onToggle={() => setShowConfirmPassword((value) => !value)}
+                  placeholder="Digite a senha novamente"
+                  error={errors.confirmPassword}
+                />
+              </View>
+            )}
+
+            {step === 3 && (
+              <View style={styles.stepContent}>
+                <View style={styles.acceptanceIntro}>
+                  <View style={styles.acceptanceIntroIcon}>
+                    <MaterialIcons name="verified-user" size={23} color={Colors.primaryDark} />
+                  </View>
+                  <View style={styles.flex}>
+                    <Text style={styles.acceptanceIntroTitle}>Antes de criar sua conta</Text>
+                    <Text style={styles.acceptanceIntroText}>
+                      Leia os dois documentos. Depois de abrir cada um, você poderá confirmar que está de acordo.
+                    </Text>
+                  </View>
+                </View>
+
+                <DocumentAcceptance
+                  label="Li e aceito o Código de Conduta."
+                  opened={conductOpened}
+                  accepted={formData.conductAccepted}
+                  error={errors.conductAccepted}
+                  onOpen={() => openModal("conduct")}
+                  onToggle={() => {
+                    if (!conductOpened) return openModal("conduct");
+                    updateField("conductAccepted", !formData.conductAccepted);
+                  }}
+                />
+
+                <DocumentAcceptance
+                  label="Li e aceito as informações de privacidade."
+                  opened={privacyOpened}
+                  accepted={formData.privacyAccepted}
+                  error={errors.privacyAccepted}
+                  onOpen={() => openModal("privacy")}
+                  onToggle={() => {
+                    if (!privacyOpened) return openModal("privacy");
+                    updateField("privacyAccepted", !formData.privacyAccepted);
+                  }}
+                />
+              </View>
+            )}
+
+            {!!submissionError && (
+              <View style={styles.submitError}>
+                <MaterialIcons name="error-outline" size={19} color={Colors.error} />
+                <Text style={styles.submitErrorText}>{submissionError}</Text>
+              </View>
+            )}
+
+            <View style={styles.actions}>
+              {step > 1 && (
+                <Pressable
+                  onPress={goBack}
+                  disabled={isSubmitting}
+                  style={[styles.secondaryButton, isSubmitting && styles.disabled]}
+                >
+                  <MaterialIcons name="arrow-back" size={19} color={Colors.ink} />
+                  <Text style={styles.secondaryButtonText}>Voltar</Text>
+                </Pressable>
+              )}
+
+              <Pressable
+                onPress={() => void handleContinue()}
+                disabled={isSubmitting}
+                style={[styles.primaryButton, isSubmitting && styles.disabled]}
+              >
+                {isSubmitting ? (
+                  <ActivityIndicator color={Colors.white} />
+                ) : (
+                  <>
+                    <Text style={styles.primaryButtonText}>
+                      {step < 3 ? "Continuar" : "Criar minha conta"}
+                    </Text>
+                    <MaterialIcons
+                      name={step < 3 ? "arrow-forward" : "check"}
+                      size={20}
+                      color={Colors.white}
+                    />
+                  </>
+                )}
+              </Pressable>
+            </View>
+
+            <Text style={styles.bottomLogin}>
+              Já tem uma conta?{" "}
+              <Text style={styles.loginLink} onPress={() => router.replace("/login/Login")}>
+                Entrar
+              </Text>
             </Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* ==================================================
-          MODAL DE DOCUMENTO
-      ================================================== */}
-
-      <Modal
-        visible={documentModal !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() =>
-          setDocumentModal(null)
-        }
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.documentModal}>
-            <View
-              style={styles.modalHeader}
-            >
-              <View
-                style={
-                  styles.modalTitleContainer
-                }
-              >
-                <View
-                  style={styles.modalIcon}
-                >
-                  <MaterialIcons
-                    name={
-                      documentModal ===
-                        "conduct"
-                        ? "gavel"
-                        : "privacy-tip"
-                    }
-                    size={22}
-                    color={Colors.ink}
-                  />
-                </View>
-
-                <View style={styles.modalTitleText}>
-                  <Text
-                    style={styles.modalEyebrow}
-                  >
-                    CONG
-                  </Text>
-
-                  <Text
-                    style={styles.modalTitle}
-                  >
-                    {documentModal ===
-                      "conduct"
-                      ? "Código de Conduta"
-                      : "Privacidade"}
-                  </Text>
-                </View>
-              </View>
-
-              <Pressable
-                style={styles.modalClose}
-                onPress={() =>
-                  setDocumentModal(null)
-                }
-              >
-                <MaterialIcons
-                  name="close"
-                  size={21}
-                  color={Colors.ink}
-                />
-              </Pressable>
-            </View>
-
-            <ScrollView
-              style={styles.modalScroll}
-              contentContainerStyle={
-                styles.modalContent
-              }
-              showsVerticalScrollIndicator={
-                false
-              }
-            >
-              {documentModal ===
-                "conduct" ? (
-                <>
-                  <Text
-                    style={
-                      styles.documentHeading
-                    }
-                  >
-                    Convivência na CONG
-                  </Text>
-
-                  <Text
-                    style={
-                      styles.documentParagraph
-                    }
-                  >
-                    A CONG é um espaço de
-                    colaboração entre pessoas,
-                    voluntários, doadores,
-                    profissionais e organizações.
-                  </Text>
-
-                  <Text
-                    style={
-                      styles.documentParagraph
-                    }
-                  >
-                    Ao utilizar a plataforma,
-                    comprometa-se a agir com
-                    respeito, responsabilidade e
-                    boa-fé nas interações com
-                    outros participantes.
-                  </Text>
-
-                  <Text
-                    style={
-                      styles.documentHeading
-                    }
-                  >
-                    Compromissos
-                  </Text>
-
-                  <DocumentItem text="Respeitar todas as pessoas e organizações participantes." />
-
-                  <DocumentItem text="Não utilizar a plataforma para assédio, discriminação, fraude ou atividades ilegais." />
-
-                  <DocumentItem text="Fornecer informações verdadeiras sobre oportunidades, ações e organizações." />
-
-                  <DocumentItem text="Utilizar os recursos da CONG de maneira responsável." />
-                </>
-              ) : (
-                <>
-                  <Text
-                    style={
-                      styles.documentHeading
-                    }
-                  >
-                    Uso dos seus dados
-                  </Text>
-
-                  <Text
-                    style={
-                      styles.documentParagraph
-                    }
-                  >
-                    As informações fornecidas no
-                    cadastro são utilizadas para
-                    criar sua conta e permitir o
-                    funcionamento dos recursos da
-                    CONG.
-                  </Text>
-
-                  <Text
-                    style={
-                      styles.documentParagraph
-                    }
-                  >
-                    Dados adicionais sobre seu
-                    perfil e suas preferências
-                    serão solicitados somente nas
-                    próximas etapas da
-                    plataforma.
-                  </Text>
-
-                  <Text
-                    style={
-                      styles.documentHeading
-                    }
-                  >
-                    Seus dados
-                  </Text>
-
-                  <DocumentItem text="Utilizamos os dados necessários para identificação e acesso à conta." />
-
-                  <DocumentItem text="Suas preferências serão utilizadas para personalizar sua experiência na plataforma." />
-
-                  <DocumentItem text="Informações sensíveis de autenticação não devem ser expostas publicamente." />
-                </>
-              )}
-            </ScrollView>
-
-            <View style={styles.modalFooter}>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.acceptButton,
-                  pressed &&
-                  styles.acceptButtonPressed,
-                ]}
-                onPress={acceptDocument}
-              >
-                <MaterialIcons
-                  name="check"
-                  size={19}
-                  color={Colors.white}
-                />
-
-                <Text
-                  style={
-                    styles.acceptButtonText
-                  }
-                >
-                  Li e aceito
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <InfoModal kind={activeModal} onClose={() => setActiveModal(null)} onAccept={acceptModal} />
     </SafeAreaView>
   );
 }
 
-// ==================================================
-// REGRA DE SENHA
-// ==================================================
-
-function PasswordRule({
-  valid,
+function Field({
   label,
-}: {
-  valid: boolean;
+  icon,
+  error,
+  inputRef,
+  ...props
+}: ComponentProps<typeof TextInput> & {
   label: string;
+  icon: string;
+  error?: string;
+  inputRef?: React.Ref<TextInputInstance>;
 }) {
   return (
-    <View style={styles.passwordRule}>
-      <MaterialIcons
-        name={
-          valid
-            ? "check-circle"
-            : "radio-button-unchecked"
-        }
-        size={16}
-        color={
-          valid
-            ? Colors.success
-            : Colors.gray500
-        }
-      />
-
-      <Text
-        style={[
-          styles.passwordRuleText,
-          valid &&
-          styles.passwordRuleTextValid,
-        ]}
-      >
-        {label}
-      </Text>
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={[styles.inputWrap, !!error && styles.inputError]}>
+        <MaterialIcons name={icon} size={20} color={Colors.primary} />
+        <TextInput
+          multiline={false}
+          textAlignVertical="center"
+          maxFontSizeMultiplier={1.25}
+          ref={inputRef}
+          {...props}
+          style={styles.input}
+          placeholderTextColor={Colors.slate400}
+        />
+      </View>
+      {!!error && <Text style={styles.fieldError}>{error}</Text>}
     </View>
   );
 }
 
-// ==================================================
-// ACEITE DE DOCUMENTO
-// ==================================================
+// Campo de senha com opção de mostrar o texto.
+function PasswordField({
+  label,
+  value,
+  onChangeText,
+  visible,
+  onToggle,
+  placeholder,
+  error,
+  inputRef,
+  onFocus,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  visible: boolean;
+  onToggle: () => void;
+  placeholder: string;
+  error?: string;
+  inputRef?: React.Ref<TextInputInstance>;
+  onFocus?: () => void;
+}) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={[styles.inputWrap, !!error && styles.inputError]}>
+        <MaterialIcons name="lock-outline" size={20} color={Colors.primary} />
+        <TextInput
+          multiline={false}
+          textAlignVertical="center"
+          maxFontSizeMultiplier={1.25}
+          ref={inputRef}
+          onFocus={onFocus}
+          style={styles.input}
+          value={value}
+          onChangeText={onChangeText}
+          secureTextEntry={!visible}
+          placeholder={placeholder}
+          placeholderTextColor={Colors.slate400}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="new-password"
+        />
+        <Pressable onPress={onToggle} style={styles.trailingIcon} accessibilityLabel="Mostrar ou ocultar senha">
+          <MaterialIcons
+            name={visible ? "visibility-off" : "visibility"}
+            size={20}
+            color={Colors.gray500}
+          />
+        </Pressable>
+      </View>
+      {!!error && <Text style={styles.fieldError}>{error}</Text>}
+    </View>
+  );
+}
+
+function PasswordRule({ valid, label }: { valid: boolean; label: string }) {
+  return (
+    <View style={styles.passwordRule}>
+      <MaterialIcons
+        name={valid ? "check-circle" : "radio-button-unchecked"}
+        size={16}
+        color={valid ? Colors.successStrong : Colors.gray400}
+      />
+      <Text style={[styles.passwordRuleText, valid && styles.passwordRuleTextValid]}>{label}</Text>
+    </View>
+  );
+}
 
 function DocumentAcceptance({
   label,
@@ -1178,884 +616,722 @@ function DocumentAcceptance({
   return (
     <View style={styles.acceptanceItem}>
       <Pressable
-        style={styles.acceptanceLabel}
+        style={[styles.acceptanceLabel, !opened && styles.acceptanceLocked]}
         onPress={onToggle}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: accepted, disabled: !opened }}
       >
-        <View
-          style={[
-            styles.checkbox,
-            accepted &&
-            styles.checkboxSelected,
-          ]}
-        >
-          {accepted && (
-            <MaterialIcons
-              name="check"
-              size={15}
-              color={Colors.ink}
-            />
-          )}
+        <View style={[styles.checkbox, accepted && styles.checkboxSelected]}>
+          {accepted && <MaterialIcons name="check" size={16} color={Colors.white} />}
         </View>
-
-        <Text style={styles.termsText}>
-          {label}
-        </Text>
+        <Text style={styles.acceptanceText}>{label}</Text>
       </Pressable>
 
-      <Pressable
-        style={styles.documentButton}
-        onPress={onOpen}
-      >
-        <MaterialIcons
-          name={
-            opened
-              ? "check-circle"
-              : "article"
-          }
-          size={16}
-          color={
-            opened
-              ? Colors.success
-              : Colors.primary
-          }
-        />
-
-        <Text
-          style={styles.documentButtonText}
-        >
-          {opened
-            ? "Documento lido"
-            : "Ler documento"}
+      <Pressable style={styles.documentButton} onPress={onOpen}>
+        <MaterialIcons name={opened ? "check-circle" : "article"} size={17} color={opened ? Colors.successStrong : Colors.primary} />
+        <Text style={styles.documentButtonText}>
+          {opened ? "Reabrir documento" : "Ler documento"}
         </Text>
       </Pressable>
-
-      {!!error && (
-        <Text style={styles.acceptanceError}>
-          {error}
-        </Text>
-      )}
+      {!!error && <Text style={styles.fieldError}>{error}</Text>}
     </View>
   );
 }
 
-// ==================================================
-// ITEM DOS DOCUMENTOS
-// ==================================================
-
-function DocumentItem({
-  text,
+// Exibe os textos de conduta e privacidade.
+function InfoModal({
+  kind,
+  onClose,
+  onAccept,
 }: {
-  text: string;
+  kind: ModalKind;
+  onClose: () => void;
+  onAccept: () => void;
 }) {
-  return (
-    <View style={styles.documentItem}>
-      <View style={styles.documentBullet} />
+  if (!kind) return null;
 
-      <Text style={styles.documentItemText}>
-        {text}
-      </Text>
-    </View>
+  const title =
+    kind === "passwordHelp"
+      ? "Como criar uma senha resistente"
+      : kind === "conduct"
+        ? "Código de Conduta"
+        : "Informações de privacidade";
+
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <View style={styles.modalBackdrop}>
+        <View style={styles.modalCard}>
+          <View style={styles.modalHeader}>
+            <View style={styles.flex}>
+              <Text style={styles.modalEyebrow}>CONG</Text>
+              <Text style={styles.modalTitle}>{title}</Text>
+            </View>
+            <Pressable style={styles.modalClose} onPress={onClose} accessibilityLabel="Fechar">
+              <MaterialIcons name="close" size={21} color={Colors.ink} />
+            </Pressable>
+          </View>
+
+          <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody} showsVerticalScrollIndicator={false}>
+            {kind === "passwordHelp" && (
+              <>
+                <Text style={styles.modalLead}>
+                  Prefira uma senha longa, exclusiva e pouco previsível. A única regra fixa é ter pelo menos 10 caracteres; não exigimos maiúscula, número ou símbolo.
+                </Text>
+                <View style={styles.passwordExample}>
+                  <Text style={styles.passwordExampleLabel}>Uma ideia de estrutura</Text>
+                  <Text style={styles.passwordExampleValue}>cachorro-verde-na-praia-2026</Text>
+                  <Text style={styles.passwordExampleHint}>Não use este exemplo literalmente. Crie uma combinação própria.</Text>
+                </View>
+                <DocumentSection title="Alongue" text="Mais comprimento costuma ajudar mais do que substituições previsíveis como trocar letras por símbolos." />
+                <DocumentSection title="Não reutilize" text="Uma senha boa perde o valor se já estiver sendo usada em outro serviço." />
+                <DocumentSection title="Evite dados pessoais" text="Não use seu nome, sobrenome, usuário, e-mail, aniversário ou variações muito parecidas. A CONG verifica padrões desse tipo antes de continuar." />
+              </>
+            )}
+
+            {kind === "conduct" && (
+              <>
+                <Text style={styles.modalLead}>
+                  A CONG é um projeto colaborativo voltado a impacto social. Esperamos uma participação respeitosa, segura e construtiva.
+                </Text>
+                <DocumentSection title="Nosso compromisso" text="Manter um ambiente aberto e acolhedor para estudantes, desenvolvedores, designers, voluntários, ONGs e demais participantes." />
+                <DocumentSection title="Comportamentos esperados" bullets={["Tratar outras pessoas com respeito.", "Ser paciente com iniciantes.", "Fazer críticas de forma construtiva.", "Aceitar opiniões diferentes e reconhecer contribuições."]} />
+                <DocumentSection title="Não aceitamos" bullets={[
+                  "Ataques pessoais, humilhações ou assédio.",
+                  "Comentários discriminatórios.",
+                  "Exposição indevida de dados pessoais.",
+                  "Uso malicioso do projeto ou desrespeito aos públicos atendidos.",
+                ]} />
+              </>
+            )}
+
+            {kind === "privacy" && (
+              <>
+                <Text style={styles.modalLead}>
+                  Neste cadastro inicial, a CONG utiliza somente os dados necessários para criar, identificar e proteger sua conta.
+                </Text>
+                <DocumentSection title="Nome" text="É usado como dado inicial da conta. No primeiro acesso, você poderá definir como prefere ser chamado na plataforma." />
+                <DocumentSection title="E-mail" text="É usado para autenticação, confirmação da conta e comunicações essenciais relacionadas ao acesso." />
+                <DocumentSection title="Senha" text="É encaminhada ao serviço de autenticação responsável pela proteção da conta. A aplicação não deve exibir sua senha em texto aberto." />
+                <DocumentSection title="Próximas etapas" text="Dados de perfil, participação, causas, localização ou representação de organizações são solicitados apenas quando necessários para os recursos correspondentes." />
+              </>
+            )}
+          </ScrollView>
+
+          <View style={styles.modalFooter}>
+            <Pressable style={styles.modalSecondary} onPress={onClose}>
+              <Text style={styles.modalSecondaryText}>Fechar</Text>
+            </Pressable>
+            {kind !== "passwordHelp" && (
+              <Pressable style={styles.modalAccept} onPress={onAccept}>
+                <MaterialIcons name="check" size={18} color={Colors.white} />
+                <Text style={styles.modalAcceptText}>Li e aceito</Text>
+              </Pressable>
+            )}
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
-// =========================================================
-// ESTILOS
-// =========================================================
+function DocumentSection({ title, text, bullets }: { title: string; text?: string; bullets?: string[] }) {
+  return (
+    <View style={styles.documentSection}>
+      <Text style={styles.documentTitle}>{title}</Text>
+      {!!text && <Text style={styles.documentText}>{text}</Text>}
+      {bullets?.map((bullet) => (
+        <View key={bullet} style={styles.documentBulletRow}>
+          <View style={styles.documentBullet} />
+          <Text style={styles.documentText}>{bullet}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
-  // ==================================================
-  // ESTRUTURA
-  // ==================================================
-
+  flex: {
+    flex: 1,
+  },
   safeArea: {
     flex: 1,
     backgroundColor: Colors.paper,
   },
-
-  keyboard: {
-    flex: 1,
+  content: {
+    paddingHorizontal: 18,
+    paddingBottom: 42,
   },
-
-  contentContainer: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 40,
-  },
-
-  // ==================================================
-  // CABEÇALHO
-  // ==================================================
-
-  header: {
+  topbar: {
     minHeight: 62,
-
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-
-    gap: 10,
-  },
-
-  backButton: {
-    width: 42,
-    height: 42,
-
-    alignItems: "center",
-    justifyContent: "center",
-
-    backgroundColor: Colors.white,
-
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 13,
-  },
-
-  buttonPressed: {
-    opacity: 0.7,
-  },
-
-  brand: {
-    flex: 1,
-
-    paddingHorizontal: 4,
-  },
-
-  brandName: {
-    color: Colors.ink,
-
-    fontFamily: Fonts.brand,
-    fontSize: Fonts.xl,
-  },
-
-  brandSubtitle: {
-    marginTop: 1,
-
-    color: Colors.muted,
-
-    fontFamily: Fonts.body,
-    fontSize: Fonts["3xs"],
-  },
-
-  loginText: {
-    color: Colors.muted,
-
-    fontFamily: Fonts.body,
-    fontSize: Fonts["2xs"],
-
-    textAlign: "right",
-  },
-
-  loginTextStrong: {
-    color: Colors.primary,
-
-    fontFamily: Fonts.bodyBold,
-    fontSize: Fonts["2xs"],
-  },
-
-  // ==================================================
-  // INTRODUÇÃO
-  // ==================================================
-
-  intro: {
-    alignItems: "center",
-
-    paddingTop: 18,
-    paddingBottom: 28,
-  },
-
-  mascotContainer: {
-    position: "relative",
-
-    width: 160,
-    height: 125,
-
-    alignItems: "center",
-    justifyContent: "center",
-
-    marginBottom: 12,
-  },
-
-  mascotGlow: {
-    position: "absolute",
-
-    width: 120,
-    height: 70,
-
-    backgroundColor: Colors.accentPale,
-
-    borderRadius: 100,
-
-    opacity: 0.8,
-  },
-
-  mascot: {
-    width: 120,
-    height: 120,
-  },
-
-  eyebrow: {
-    marginBottom: 8,
-
-    color: Colors.primary,
-
-    fontFamily: Fonts.bodyExtraBold,
-    fontSize: Fonts.labelSmall,
-
-    letterSpacing: 1.2,
-
-    textAlign: "center",
-  },
-
-  mainTitle: {
-    maxWidth: 390,
-
-    color: Colors.ink,
-
-    fontFamily: Fonts.brand,
-    fontSize: Fonts.h2,
-
-    lineHeight: 43,
-
-    textAlign: "center",
-  },
-
-  mainTitleHighlight: {
-    color: Colors.accentDark,
-
-    fontFamily: Fonts.brand,
-  },
-
-  mainDescription: {
-    maxWidth: 390,
-
-    marginTop: 12,
-
-    color: Colors.muted,
-
-    fontFamily: Fonts.body,
-    fontSize: Fonts.sm,
-
-    lineHeight: 20,
-
-    textAlign: "center",
-  },
-
-  tags: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-
-    gap: 7,
-
-    marginTop: 17,
-  },
-
-  tag: {
-    flexDirection: "row",
-    alignItems: "center",
-
-    gap: 5,
-
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-
-    backgroundColor: Colors.white,
-
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 100,
-  },
-
-  tagText: {
-    color: Colors.ink,
-
-    fontFamily: Fonts.bodyBold,
-    fontSize: Fonts["2xs"],
-  },
-
-  // ==================================================
-  // FORMULÁRIO
-  // ==================================================
-
-  formSurface: {
-    width: "100%",
-    maxWidth: 520,
-
-    alignSelf: "center",
-
-    padding: 18,
-
-    backgroundColor: Colors.white,
-
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 20,
-
-    ...Colors.shadow.xl,
-  },
-
-  formHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-
     gap: 12,
-
-    paddingBottom: 18,
-    marginBottom: 20,
-
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
   },
-
-  formHeaderText: {
-    flex: 1,
+  backButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 9,
+    paddingRight: 10,
   },
-
-  formEyebrow: {
-    marginBottom: 4,
-
-    color: Colors.primary,
-
-    fontFamily: Fonts.bodyExtraBold,
-    fontSize: Fonts["3xs"],
-
-    letterSpacing: 1,
-  },
-
-  formTitle: {
+  backText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: Fonts.sm,
     color: Colors.ink,
-
-    fontFamily: Fonts.brand,
-    fontSize: Fonts["2xl"],
-
-    lineHeight: 31,
   },
-
-  formDescription: {
-    marginTop: 5,
-
-    color: Colors.muted,
-
+  loginPrompt: {
     fontFamily: Fonts.body,
     fontSize: Fonts.xs,
-
-    lineHeight: 18,
+    color: Colors.muted,
   },
-
-  formIcon: {
-    width: 45,
-    height: 45,
-
+  loginLink: {
+    fontFamily: Fonts.bodyBold,
+    color: Colors.primary,
+  },
+  visual: {
+    alignItems: "center",
+    paddingTop: 8,
+    paddingBottom: 24,
+  },
+  mascotStage: {
+    width: 150,
+    height: 115,
     alignItems: "center",
     justifyContent: "center",
-
+    position: "relative",
+  },
+  mascotHalo: {
+    position: "absolute",
+    width: 118,
+    height: 72,
+    borderRadius: 60,
     backgroundColor: Colors.accentPale,
-
-    borderRadius: 14,
   },
-
-  // ==================================================
-  // PRIVACIDADE
-  // ==================================================
-
-  privacyBox: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-
-    gap: 10,
-
-    padding: 13,
-    marginBottom: 20,
-
-    backgroundColor: Colors.paperWarm,
-
-    borderRadius: 14,
+  mascot: {
+    width: 118,
+    height: 118,
   },
-
-  privacyText: {
-    flex: 1,
-
-    color: Colors.muted,
-
+  visualEyebrow: {
+    marginTop: 4,
+    fontFamily: Fonts.bodyExtraBold,
+    fontSize: Fonts.labelSmall,
+    letterSpacing: 1.2,
+    color: Colors.primary,
+  },
+  visualTitle: {
+    marginTop: 6,
+    fontFamily: Fonts.brand,
+    fontSize: 31,
+    lineHeight: 38,
+    color: Colors.ink,
+    textAlign: "center",
+  },
+  visualText: {
+    marginTop: 9,
+    maxWidth: 390,
     fontFamily: Fonts.body,
+    fontSize: Fonts.sm,
+    lineHeight: 20,
+    color: Colors.muted,
+    textAlign: "center",
+  },
+  card: {
+    width: "100%",
+    maxWidth: 540,
+    alignSelf: "center",
+    backgroundColor: Colors.white,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 18,
+    ...Colors.shadow.sm,
+  },
+  cardHeader: {
+    paddingBottom: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+    marginBottom: 20,
+  },
+  cardBrand: {
+    fontFamily: Fonts.brand,
+    fontSize: Fonts.lg,
+    color: Colors.ink,
+    marginBottom: 10,
+  },
+  cardTitleRow: {
+    flexDirection: "row",
+    gap: 12,
+    alignItems: "flex-start",
+  },
+  cardEyebrow: {
+    fontFamily: Fonts.bodyExtraBold,
+    fontSize: Fonts["3xs"],
+    letterSpacing: 1,
+    color: Colors.primary,
+    textTransform: "uppercase",
+  },
+  cardTitle: {
+    marginTop: 3,
+    fontFamily: Fonts.brand,
+    fontSize: Fonts["2xl"],
+    lineHeight: 31,
+    color: Colors.ink,
+  },
+  cardDescription: {
+    marginTop: 5,
+    fontFamily: Fonts.body,
+    fontSize: Fonts.xs,
+    lineHeight: 18,
+    color: Colors.muted,
+  },
+  stepCount: {
+    backgroundColor: Colors.primary50,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  stepCountText: {
+    fontFamily: Fonts.bodyBold,
     fontSize: Fonts["2xs"],
-
-    lineHeight: 17,
+    color: Colors.primaryDark,
   },
-
-  // ==================================================
-  // CAMPOS
-  // ==================================================
-
+  stepIndicator: {
+    flexDirection: "row",
+    gap: 7,
+    marginTop: 16,
+  },
+  stepLine: {
+    flex: 1,
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: Colors.gray200,
+  },
+  stepLineActive: {
+    backgroundColor: Colors.primary,
+  },
+  stepContent: {
+    gap: 4,
+  },
   field: {
-    marginBottom: 16,
+    marginBottom: 15,
   },
-
   label: {
     marginBottom: 7,
-
-    color: Colors.ink,
-
     fontFamily: Fonts.bodySemiBold,
     fontSize: Fonts.label,
+    color: Colors.ink,
   },
-
-  inputWrapper: {
+  inputWrap: {
     minHeight: 54,
-
     flexDirection: "row",
     alignItems: "center",
-
+    gap: 10,
+    paddingLeft: 14,
     backgroundColor: Colors.white,
-
     borderWidth: 1.5,
     borderColor: Colors.border,
     borderRadius: 14,
   },
-
-  inputWrapperError: {
+  inputError: {
     borderColor: Colors.error,
   },
-
-  inputLeadingIcon: {
-    marginLeft: 14,
-  },
-
   input: {
-    flex: 1,
-
-    minHeight: 52,
-
-    paddingHorizontal: 11,
+    minWidth: 0,
     paddingVertical: 0,
-
+    flex: 1,
+    minHeight: 52,
+    paddingRight: 12,
     color: Colors.ink,
-
     fontFamily: Fonts.body,
     fontSize: Fonts.sm,
   },
-
-  passwordButton: {
-    width: 45,
+  trailingIcon: {
+    width: 44,
     height: 52,
-
     alignItems: "center",
     justifyContent: "center",
   },
-
-  errorText: {
+  fieldError: {
     marginTop: 5,
-
-    color: Colors.error,
-
     fontFamily: Fonts.bodySemiBold,
     fontSize: Fonts["2xs"],
+    lineHeight: 15,
+    color: Colors.error,
   },
-
-  // ==================================================
-  // REGRAS DA SENHA
-  // ==================================================
-
+  helpButton: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: -4,
+    marginBottom: 12,
+  },
+  helpButtonText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: Fonts.xs,
+    color: Colors.primary,
+  },
   passwordRules: {
     padding: 13,
-    marginTop: -5,
-    marginBottom: 17,
-
-    backgroundColor: Colors.paperSoft,
-
     borderRadius: 14,
+    backgroundColor: Colors.paperSoft,
+    marginBottom: 16,
+    gap: 6,
   },
-
   passwordRulesTitle: {
-    marginBottom: 9,
-
-    color: Colors.ink,
-
     fontFamily: Fonts.bodyExtraBold,
     fontSize: Fonts["2xs"],
+    color: Colors.ink,
+    marginBottom: 2,
   },
-
   passwordRule: {
     flexDirection: "row",
     alignItems: "center",
-
     gap: 7,
-
-    marginBottom: 6,
   },
-
   passwordRuleText: {
-    color: Colors.muted,
-
     fontFamily: Fonts.body,
     fontSize: Fonts["2xs"],
+    color: Colors.muted,
   },
-
   passwordRuleTextValid: {
-    color: Colors.success,
-
     fontFamily: Fonts.bodyBold,
+    color: Colors.successStrong,
   },
-
-  // ==================================================
-  // TERMOS
-  // ==================================================
-
-  acceptanceGroup: {
-    gap: 18,
-
-    marginTop: 4,
-    marginBottom: 22,
-  },
-
-  acceptanceItem: {
-    gap: 8,
-  },
-
-  acceptanceLabel: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-
-    gap: 10,
-  },
-
-  checkbox: {
-    width: 22,
-    height: 22,
-
-    alignItems: "center",
-    justifyContent: "center",
-
-    backgroundColor: Colors.white,
-
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    borderRadius: 6,
-  },
-
-  checkboxSelected: {
-    backgroundColor: Colors.accent,
-    borderColor: Colors.ink,
-  },
-
-  termsText: {
-    flex: 1,
-
-    color: Colors.muted,
-
-    fontFamily: Fonts.body,
-    fontSize: Fonts.xs,
-
-    lineHeight: 18,
-  },
-
-  documentButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-
-    gap: 6,
-
-    marginLeft: 32,
-
-    paddingVertical: 3,
-  },
-
-  documentButtonText: {
-    color: Colors.primary,
-
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: Fonts.xs,
-  },
-
-  acceptanceError: {
-    marginLeft: 32,
-
-    color: Colors.error,
-
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: Fonts["2xs"],
-  },
-
-  // ==================================================
-  // ERRO GERAL
-  // ==================================================
-
-  submissionError: {
-    flexDirection: "row",
-    alignItems: "center",
-
-    gap: 8,
-
-    padding: 12,
-    marginBottom: 16,
-
-    backgroundColor: Colors.red50,
-
-    borderRadius: 12,
-  },
-
-  submissionErrorText: {
-    flex: 1,
-
-    color: Colors.error,
-
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: Fonts.xs,
-
-    lineHeight: 17,
-  },
-
-  // ==================================================
-  // BOTÃO PRINCIPAL
-  // ==================================================
-
-  submitButton: {
-    width: "100%",
-    minHeight: 55,
-
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-
-    gap: 9,
-
-    backgroundColor: Colors.navy,
-
-    borderRadius: 13,
-
-    shadowColor: Colors.accentShadow,
-
-    shadowOffset: {
-      width: 0,
-      height: 5,
-    },
-
-    shadowOpacity: 1,
-    shadowRadius: 0,
-
-    elevation: 4,
-  },
-
-  submitButtonPressed: {
-    transform: [
-      {
-        translateY: 2,
-      },
-    ],
-  },
-
-  submitButtonDisabled: {
-    opacity: 0.65,
-  },
-
-  submitButtonText: {
-    color: Colors.white,
-
-    fontFamily: Fonts.brand,
-    fontSize: Fonts.md,
-  },
-
-  nextStepText: {
-    marginTop: 16,
-
-    color: Colors.muted,
-
-    fontFamily: Fonts.body,
-    fontSize: Fonts["2xs"],
-
-    lineHeight: 17,
-
-    textAlign: "center",
-  },
-
-  // ==================================================
-  // MODAL
-  // ==================================================
-
-  modalBackdrop: {
-    flex: 1,
-
-    alignItems: "center",
-    justifyContent: "center",
-
-    padding: 18,
-
-    //backgroundColor: Colors.overlayDark,
-  },
-
-  documentModal: {
-    width: "100%",
-    maxWidth: 500,
-    maxHeight: "82%",
-
-    backgroundColor: Colors.white,
-
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 22,
-
-    overflow: "hidden",
-  },
-
-  modalHeader: {
+  strengthHeader: {
+    marginTop: 7,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-
-    gap: 12,
-
-    padding: 17,
-
+    gap: 8,
+  },
+  strengthLabel: {
+    fontFamily: Fonts.bodyBold,
+    fontSize: Fonts["2xs"],
+    color: Colors.ink,
+  },
+  strengthValue: {
+    fontFamily: Fonts.bodyExtraBold,
+    fontSize: Fonts["2xs"],
+  },
+  strengthValueGood: {
+    color: Colors.successStrong,
+  },
+  strengthValueWeak: {
+    color: Colors.errorStrong,
+  },
+  strengthBars: {
+    flexDirection: "row",
+    gap: 5,
+  },
+  strengthBar: {
+    flex: 1,
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: Colors.gray200,
+  },
+  strengthBarGood: {
+    backgroundColor: Colors.successStrong,
+  },
+  strengthBarWeak: {
+    backgroundColor: Colors.error,
+  },
+  strengthMessage: {
+    fontFamily: Fonts.body,
+    fontSize: Fonts["2xs"],
+    lineHeight: 16,
+    color: Colors.muted,
+  },
+  strengthMessageDanger: {
+    color: Colors.errorStrong,
+  },
+  acceptanceIntro: {
+    flexDirection: "row",
+    gap: 11,
+    padding: 13,
+    borderRadius: 14,
+    backgroundColor: Colors.primary50,
+    marginBottom: 12,
+  },
+  acceptanceIntroIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: Colors.white,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  acceptanceIntroTitle: {
+    fontFamily: Fonts.bodyExtraBold,
+    fontSize: Fonts.sm,
+    color: Colors.ink,
+  },
+  acceptanceIntroText: {
+    marginTop: 3,
+    fontFamily: Fonts.body,
+    fontSize: Fonts.xs,
+    lineHeight: 17,
+    color: Colors.muted,
+  },
+  acceptanceItem: {
+    padding: 14,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 15,
+    marginBottom: 12,
+    backgroundColor: Colors.white,
+  },
+  acceptanceLabel: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+  },
+  acceptanceLocked: {
+    opacity: 0.62,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    borderWidth: 1.5,
+    borderColor: Colors.borderStrong,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkboxSelected: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  acceptanceText: {
+    flex: 1,
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: Fonts.xs,
+    lineHeight: 18,
+    color: Colors.ink,
+  },
+  documentButton: {
+    marginTop: 11,
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 4,
+  },
+  documentButtonText: {
+    fontFamily: Fonts.bodyBold,
+    fontSize: Fonts.xs,
+    color: Colors.primary,
+  },
+  submitError: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    padding: 12,
+    backgroundColor: Colors.errorSoft,
+    borderRadius: 12,
+    marginBottom: 14,
+  },
+  submitErrorText: {
+    flex: 1,
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: Fonts.xs,
+    lineHeight: 17,
+    color: Colors.errorStrong,
+  },
+  actions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 2,
+  },
+  secondaryButton: {
+    minHeight: 52,
+    paddingHorizontal: 15,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+    borderWidth: 1,
+    borderColor: Colors.borderMedium,
+    borderRadius: 14,
+    backgroundColor: Colors.white,
+  },
+  secondaryButtonText: {
+    fontFamily: Fonts.bodyBold,
+    fontSize: Fonts.sm,
+    color: Colors.ink,
+  },
+  primaryButton: {
+    flex: 1,
+    minHeight: 52,
+    paddingHorizontal: 15,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+    borderRadius: 14,
+    backgroundColor: Colors.primary,
+  },
+  primaryButtonText: {
+    fontFamily: Fonts.bodyExtraBold,
+    fontSize: Fonts.sm,
+    color: Colors.white,
+  },
+  disabled: {
+    opacity: 0.55,
+  },
+  bottomLogin: {
+    marginTop: 16,
+    textAlign: "center",
+    fontFamily: Fonts.body,
+    fontSize: Fonts.xs,
+    color: Colors.muted,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(9,28,48,0.52)",
+    justifyContent: "center",
+    padding: 18,
+  },
+  modalCard: {
+    maxHeight: "88%",
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
+    backgroundColor: Colors.white,
+    borderRadius: 22,
+    overflow: "hidden",
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 18,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
   },
-
-  modalTitleContainer: {
-    flex: 1,
-
-    flexDirection: "row",
-    alignItems: "center",
-
-    gap: 10,
-  },
-
-  modalIcon: {
-    width: 42,
-    height: 42,
-
-    alignItems: "center",
-    justifyContent: "center",
-
-    backgroundColor: Colors.accentPale,
-
-    borderRadius: 13,
-  },
-
-  modalTitleText: {
-    flex: 1,
-  },
-
   modalEyebrow: {
-    color: Colors.primary,
-
     fontFamily: Fonts.bodyExtraBold,
     fontSize: Fonts["3xs"],
-
     letterSpacing: 1,
+    color: Colors.primary,
   },
-
   modalTitle: {
-    marginTop: 2,
-
-    color: Colors.ink,
-
+    marginTop: 3,
     fontFamily: Fonts.brand,
     fontSize: Fonts.xl,
+    color: Colors.ink,
   },
-
   modalClose: {
-    width: 38,
-    height: 38,
-
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
     alignItems: "center",
     justifyContent: "center",
-
-    backgroundColor: Colors.paperSoft,
-
-    borderRadius: 11,
   },
-
   modalScroll: {
     flexShrink: 1,
   },
-
-  modalContent: {
+  modalBody: {
     padding: 18,
+    gap: 15,
   },
-
-  documentHeading: {
-    marginTop: 5,
-    marginBottom: 8,
-
-    color: Colors.ink,
-
-    fontFamily: Fonts.bodyExtraBold,
-    fontSize: Fonts.md,
-  },
-
-  documentParagraph: {
-    marginBottom: 14,
-
-    color: Colors.muted,
-
+  modalLead: {
     fontFamily: Fonts.body,
     fontSize: Fonts.sm,
-
     lineHeight: 21,
-  },
-
-  documentItem: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-
-    gap: 9,
-
-    marginBottom: 10,
-  },
-
-  documentBullet: {
-    width: 7,
-    height: 7,
-
-    marginTop: 7,
-
-    backgroundColor: Colors.accent,
-
-    borderRadius: 4,
-  },
-
-  documentItemText: {
-    flex: 1,
-
     color: Colors.muted,
-
-    fontFamily: Fonts.body,
-    fontSize: Fonts.sm,
-
-    lineHeight: 20,
   },
-
+  passwordExample: {
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: Colors.paperSoft,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  passwordExampleLabel: {
+    fontFamily: Fonts.bodyExtraBold,
+    fontSize: Fonts["2xs"],
+    color: Colors.primary,
+    textTransform: "uppercase",
+  },
+  passwordExampleValue: {
+    marginTop: 7,
+    fontFamily: Fonts.bodyBold,
+    fontSize: Fonts.sm,
+    color: Colors.ink,
+  },
+  passwordExampleHint: {
+    marginTop: 6,
+    fontFamily: Fonts.body,
+    fontSize: Fonts["2xs"],
+    lineHeight: 16,
+    color: Colors.muted,
+  },
+  documentSection: {
+    gap: 7,
+  },
+  documentTitle: {
+    fontFamily: Fonts.bodyExtraBold,
+    fontSize: Fonts.sm,
+    color: Colors.ink,
+  },
+  documentText: {
+    flex: 1,
+    fontFamily: Fonts.body,
+    fontSize: Fonts.xs,
+    lineHeight: 19,
+    color: Colors.muted,
+  },
+  documentBulletRow: {
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "flex-start",
+  },
+  documentBullet: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.primary,
+    marginTop: 7,
+  },
   modalFooter: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 10,
     padding: 16,
-
     borderTopWidth: 1,
     borderTopColor: Colors.border,
   },
-
-  acceptButton: {
-    minHeight: 52,
-
+  modalSecondary: {
+    minHeight: 45,
+    paddingHorizontal: 15,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.borderMedium,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalSecondaryText: {
+    fontFamily: Fonts.bodyBold,
+    fontSize: Fonts.xs,
+    color: Colors.ink,
+  },
+  modalAccept: {
+    minHeight: 45,
+    paddingHorizontal: 15,
+    borderRadius: 12,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-
-    gap: 8,
-
-    backgroundColor: Colors.navy,
-
-    borderRadius: 13,
+    gap: 6,
+    backgroundColor: Colors.primary,
   },
-
-  acceptButtonPressed: {
-    opacity: 0.85,
-  },
-
-  acceptButtonText: {
+  modalAcceptText: {
+    fontFamily: Fonts.bodyExtraBold,
+    fontSize: Fonts.xs,
     color: Colors.white,
-
-    fontFamily: Fonts.bodyBold,
-    fontSize: Fonts.sm,
   },
 });

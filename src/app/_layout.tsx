@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Asset } from "expo-asset";
+import Constants from "expo-constants";
 import * as Font from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
-import { Stack } from "expo-router";
+import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
   ActivityIndicator,
@@ -19,10 +20,11 @@ import {
 } from "react-native-safe-area-context";
 
 import { Colors } from "@/constants/Colors";
+import { Spacing, Radius } from "@/constants/Layout";
 import {
   SessionProvider,
   useSession,
-} from "@/contexts/SessionContext";
+} from "@/context/SessionContext";
 
 // Mantém a splash nativa até concluir a inicialização.
 if (Platform.OS !== "web") {
@@ -31,6 +33,7 @@ if (Platform.OS !== "web") {
   });
 }
 
+// Fecha a splash nativa após o carregamento.
 async function hideSplashScreen(): Promise<void> {
   if (Platform.OS === "web") return;
 
@@ -43,25 +46,22 @@ async function hideSplashScreen(): Promise<void> {
 
 const APP_FONTS: Record<string, number> = {
   Inter: require("../../assets/fonts/Inter-Regular.ttf"),
-
-  // Temporário: o arquivo Inter-Medium original está inválido.
-  InterMedium: require("../../assets/fonts/Inter-Regular.ttf"),
-
+  InterMedium: require("../../assets/fonts/Inter-Medium.ttf"),
   InterSemiBold: require("../../assets/fonts/Inter-SemiBold.ttf"),
   InterBold: require("../../assets/fonts/Inter-Bold.ttf"),
   InterExtraBold: require("../../assets/fonts/Inter-ExtraBold.ttf"),
   InterBlack: require("../../assets/fonts/Inter-Black.ttf"),
   ShortStack: require("../../assets/fonts/ShortStack-Regular.ttf"),
 
-  "MaterialIcons-Regular": require(
-    "../../node_modules/@react-native-vector-icons/material-icons/fonts/MaterialIcons.ttf"
+  MaterialIcons: require(
+    "@react-native-vector-icons/material-icons/fonts/MaterialIcons.ttf"
   ),
-
   FontAwesome: require(
-    "../../node_modules/@react-native-vector-icons/fontawesome/fonts/FontAwesome.ttf"
+    "@react-native-vector-icons/fontawesome/fonts/FontAwesome.ttf"
   ),
 };
 
+// Carrega uma fonte local ou baixa o arquivo quando necessário.
 async function loadAppFont(
   name: string,
   source: number,
@@ -186,7 +186,45 @@ function ErrorScreen({
 }
 
 function AppNavigator() {
-  const { user, loading, error, restore } = useSession();
+  const { user, account, loading, error, restore } = useSession();
+
+  useEffect(() => {
+    if (
+      Platform.OS === "web" ||
+      (Platform.OS === "android" && Constants.expoGoConfig != null)
+    ) return;
+
+    let subscription: { remove: () => void } | undefined;
+    let active = true;
+
+    void (async () => {
+      try {
+        const Notifications = await import("expo-notifications");
+
+        const redirect = (notification: import("expo-notifications").Notification) => {
+          const url = notification.request.content.data?.url;
+          if (typeof url !== "string" || !url.startsWith("/")) return;
+          if (url.startsWith("//") || url.includes("://")) return;
+          router.push(url as Parameters<typeof router.push>[0]);
+        };
+
+        const previous = Notifications.getLastNotificationResponse();
+        if (previous?.notification) redirect(previous.notification);
+
+        if (!active) return;
+        subscription = Notifications.addNotificationResponseReceivedListener(
+          (response) => redirect(response.notification),
+        );
+      } catch {
+        // O aplicativo segue normalmente quando notificações nativas não estão disponíveis.
+      }
+    })();
+
+    return () => {
+      active = false;
+      subscription?.remove();
+    };
+  }, []);
 
   useEffect(() => {
     // As fontes já estão prontas quando este componente é montado.
@@ -227,7 +265,18 @@ function AppNavigator() {
         <Stack.Screen name="firstaccess/FirstAccess" />
         <Stack.Screen name="roleselection/RoleSelection" />
         <Stack.Screen name="completeprofiles/CompleteProfiles" />
+      </Stack.Protected>
+
+      <Stack.Protected guard={!!user && account?.onboardingStep === "completed"}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="organizations/[organizationId]/members" />
+        <Stack.Screen name="messages/index" />
+        <Stack.Screen name="messages/[conversationId]" />
+        <Stack.Screen name="notifications/index" />
+        <Stack.Screen name="community/profile/[entityType]/[entityId]" />
+        <Stack.Screen name="community/post/[postId]" />
+        <Stack.Screen name="community/event/[eventId]" />
+        <Stack.Screen name="community/moderation/index" />
       </Stack.Protected>
     </Stack>
   );
@@ -313,6 +362,7 @@ function FontLoader({ onRetry }: { onRetry: () => void }) {
   return <AppNavigator />;
 }
 
+// Inicializa os recursos e organiza as rotas do aplicativo.
 export default function RootLayout() {
   const [attempt, setAttempt] = useState(0);
 
@@ -344,7 +394,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    padding: 24,
+    padding: Spacing.section,
     backgroundColor: Colors.paper,
   },
 
@@ -352,11 +402,11 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 24,
+    paddingHorizontal: Spacing.section,
     paddingVertical: 32,
   },
 
-  // Fontes do sistema: disponíveis antes das fontes personalizadas.
+  // Mantém a mensagem legível enquanto as fontes são carregadas.
   loadingTitle: {
     marginTop: 16,
     color: Colors.primary,
@@ -375,14 +425,14 @@ const styles = StyleSheet.create({
 
   retryButton: {
     marginTop: 24,
-    paddingHorizontal: 24,
+    paddingHorizontal: Spacing.section,
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: Radius.lg,
     backgroundColor: Colors.primary,
   },
 
   retryText: {
-    color: "#FFFFFF",
+    color: Colors.white,
     fontSize: 16,
     fontWeight: "700",
     textAlign: "center",

@@ -7,7 +7,7 @@ import {
   type CauseOption,
 } from "@/data/profileCatalog";
 import { Colors } from "@/constants/Colors";
-import { MaterialIcons } from "@react-native-vector-icons/material-icons";
+import MaterialIcons from "@/components/ui/CongIcon";
 import {
   useCallback,
   useMemo,
@@ -24,9 +24,6 @@ import {
   View,
 } from "react-native";
 
-// =========================================================
-// PROPS
-// =========================================================
 
 interface CauseSelectionModalProps {
   open: boolean;
@@ -38,9 +35,6 @@ interface CauseSelectionModalProps {
   onClose: () => void;
 }
 
-// =========================================================
-// CAUSAS PRINCIPAIS SELECIONADAS
-// =========================================================
 
 function selectedParents(
   selected: string[],
@@ -58,9 +52,6 @@ function selectedParents(
   return [...result];
 }
 
-// =========================================================
-// SUBTÓPICOS SELECIONADOS
-// =========================================================
 
 function selectedSubtopics(
   selected: string[],
@@ -76,10 +67,8 @@ function selectedSubtopics(
     .map((item) => item.subtopic);
 }
 
-// =========================================================
-// COMPONENTE
-// =========================================================
 
+// Escolha de causas e temas relacionados.
 export default function CauseSelectionModal({
   open,
   title,
@@ -98,9 +87,6 @@ export default function CauseSelectionModal({
 
   const [error, setError] = useState("");
 
-  // =======================================================
-  // FECHAR
-  // =======================================================
 
   const handleClose = useCallback(() => {
     setQuery("");
@@ -109,18 +95,12 @@ export default function CauseSelectionModal({
     onClose();
   }, [onClose]);
 
-  // =======================================================
-  // CAUSAS PRINCIPAIS
-  // =======================================================
 
   const parents = useMemo(
     () => selectedParents(selected),
     [selected],
   );
 
-  // =======================================================
-  // PESQUISA
-  // =======================================================
 
   const visibleOptions = useMemo(() => {
     const normalizedQuery = query
@@ -129,18 +109,18 @@ export default function CauseSelectionModal({
 
     const filtered = normalizedQuery
       ? CAUSE_OPTIONS.filter((cause) => {
-          const haystack = [
-            cause.label,
-            cause.category,
-            ...cause.subtopics,
-          ]
-            .join(" ")
-            .toLocaleLowerCase();
+        const haystack = [
+          cause.label,
+          cause.category,
+          ...cause.subtopics,
+        ]
+          .join(" ")
+          .toLocaleLowerCase();
 
-          return haystack.includes(
-            normalizedQuery,
-          );
-        })
+        return haystack.includes(
+          normalizedQuery,
+        );
+      })
       : [...CAUSE_OPTIONS];
 
     return [...filtered].sort((a, b) => {
@@ -155,23 +135,18 @@ export default function CauseSelectionModal({
     });
   }, [query]);
 
-  // =======================================================
-  // EXPANDIR
-  // =======================================================
 
+  // Mostra ou oculta os temas dentro de uma causa.
   function toggleExpanded(parent: string) {
     setExpandedParents((current) =>
       current.includes(parent)
         ? current.filter(
-            (item) => item !== parent,
-          )
+          (item) => item !== parent,
+        )
         : [...current, parent],
     );
   }
 
-  // =======================================================
-  // REMOVER CAUSA E SUBTÓPICOS
-  // =======================================================
 
   function removeParentAndChildren(
     parent: string,
@@ -193,9 +168,6 @@ export default function CauseSelectionModal({
     setError("");
   }
 
-  // =======================================================
-  // SELECIONAR CAUSA
-  // =======================================================
 
   function selectParent(cause: CauseOption) {
     const alreadySelected = parents.includes(
@@ -226,10 +198,8 @@ export default function CauseSelectionModal({
     setError("");
   }
 
-  // =======================================================
-  // SUBTÓPICO
-  // =======================================================
 
+  // Marca ou desmarca um tema específico.
   function toggleSubtopic(
     parent: string,
     subtopic: string,
@@ -257,18 +227,15 @@ export default function CauseSelectionModal({
     onChange(
       alreadySelected
         ? selected.filter(
-            (value) =>
-              value !== serialized,
-          )
+          (value) =>
+            value !== serialized,
+        )
         : [...selected, serialized],
     );
 
     setError("");
   }
 
-  // =======================================================
-  // RENDER
-  // =======================================================
 
   return (
     <Modal
@@ -288,9 +255,6 @@ export default function CauseSelectionModal({
             event.stopPropagation()
           }
         >
-          {/* ===============================================
-              CABEÇALHO
-          =============================================== */}
 
           <View style={styles.header}>
             <View style={styles.headerCopy}>
@@ -324,9 +288,6 @@ export default function CauseSelectionModal({
             </Pressable>
           </View>
 
-          {/* ===============================================
-              PESQUISA
-          =============================================== */}
 
           <View style={styles.searchBox}>
             <MaterialIcons
@@ -336,6 +297,8 @@ export default function CauseSelectionModal({
             />
 
             <TextInput
+              multiline={false}
+              textAlignVertical="center"
               style={styles.searchInput}
               value={query}
               onChangeText={(value) => {
@@ -351,9 +314,6 @@ export default function CauseSelectionModal({
             />
           </View>
 
-          {/* ===============================================
-              INFORMAÇÕES
-          =============================================== */}
 
           <View style={styles.metaRow}>
             <Text style={styles.metaText}>
@@ -366,9 +326,6 @@ export default function CauseSelectionModal({
             </Text>
           </View>
 
-          {/* ===============================================
-              RESUMO DAS SELEÇÕES
-          =============================================== */}
 
           {selected.length > 0 ? (
             <View
@@ -393,9 +350,6 @@ export default function CauseSelectionModal({
             </View>
           ) : null}
 
-          {/* ===============================================
-              LISTA
-          =============================================== */}
 
           <ScrollView
             style={styles.list}
@@ -429,12 +383,9 @@ export default function CauseSelectionModal({
                     styles.causeCard,
 
                     checked &&
-                      styles.causeCardSelected,
+                    styles.causeCardSelected,
                   ]}
                 >
-                  {/* =======================================
-                      CAUSA PRINCIPAL
-                  ======================================= */}
 
                   <View
                     style={styles.causeMainRow}
@@ -444,7 +395,7 @@ export default function CauseSelectionModal({
                         styles.causeMainButton,
 
                         pressed &&
-                          styles.pressed,
+                        styles.pressed,
                       ]}
                       onPress={() =>
                         selectParent(cause)
@@ -461,7 +412,7 @@ export default function CauseSelectionModal({
                           styles.checkBox,
 
                           checked &&
-                            styles.checkBoxSelected,
+                          styles.checkBoxSelected,
                         ]}
                       >
                         {checked ? (
@@ -522,18 +473,17 @@ export default function CauseSelectionModal({
                       ) : null}
                     </Pressable>
 
-                    {/* EXPANDIR */}
 
                     <Pressable
                       style={({ pressed }) => [
                         styles.expandButton,
 
                         !checked &&
-                          styles.expandButtonDisabled,
+                        styles.expandButtonDisabled,
 
                         pressed &&
-                          checked &&
-                          styles.pressed,
+                        checked &&
+                        styles.pressed,
                       ]}
                       disabled={!checked}
                       onPress={() =>
@@ -544,11 +494,10 @@ export default function CauseSelectionModal({
                       accessibilityRole="button"
                       accessibilityLabel={
                         checked
-                          ? `${
-                              expanded
-                                ? "Ocultar"
-                                : "Mostrar"
-                            } subtópicos de ${cause.label}`
+                          ? `${expanded
+                            ? "Ocultar"
+                            : "Mostrar"
+                          } subtópicos de ${cause.label}`
                           : `Selecione ${cause.label} para acessar os subtópicos`
                       }
                     >
@@ -564,9 +513,6 @@ export default function CauseSelectionModal({
                     </Pressable>
                   </View>
 
-                  {/* =======================================
-                      SUBTÓPICOS
-                  ======================================= */}
 
                   {expanded ? (
                     <View
@@ -585,14 +531,14 @@ export default function CauseSelectionModal({
                               style={({
                                 pressed,
                               }) => [
-                                styles.subtopic,
+                                  styles.subtopic,
 
-                                selectedSubtopic &&
+                                  selectedSubtopic &&
                                   styles.subtopicSelected,
 
-                                pressed &&
+                                  pressed &&
                                   styles.pressed,
-                              ]}
+                                ]}
                               onPress={() =>
                                 toggleSubtopic(
                                   cause.label,
@@ -618,7 +564,7 @@ export default function CauseSelectionModal({
                                   styles.subtopicText,
 
                                   selectedSubtopic &&
-                                    styles.subtopicTextSelected,
+                                  styles.subtopicTextSelected,
                                 ]}
                               >
                                 {subtopic}
@@ -651,9 +597,6 @@ export default function CauseSelectionModal({
             ) : null}
           </ScrollView>
 
-          {/* ===============================================
-              ERRO
-          =============================================== */}
 
           {error ? (
             <View style={styles.error}>
@@ -669,16 +612,13 @@ export default function CauseSelectionModal({
             </View>
           ) : null}
 
-          {/* ===============================================
-              FOOTER
-          =============================================== */}
 
           <View style={styles.footer}>
             <Pressable
               style={({ pressed }) => [
                 styles.finishButton,
                 pressed &&
-                  styles.finishButtonPressed,
+                styles.finishButtonPressed,
               ]}
               onPress={handleClose}
               accessibilityRole="button"
@@ -697,471 +637,283 @@ export default function CauseSelectionModal({
 }
 const SCREEN_HEIGHT = Dimensions.get("window").height;
 const styles = StyleSheet.create({
-  // =========================================================
-  // FUNDO
-  // =========================================================
-
   backdrop: {
     flex: 1,
-
     padding: 10,
-
     alignItems: "center",
     justifyContent: "center",
-
     backgroundColor: "rgba(15, 28, 45, 0.54)",
   },
-
-  // =========================================================
-  // MODAL
-  // =========================================================
-
   dialog: {
     width: "100%",
     maxWidth: 720,
     maxHeight: SCREEN_HEIGHT - 20,
-
     overflow: "hidden",
-
     borderWidth: 1,
     borderColor: Colors.slate200,
     borderRadius: 15,
-
     backgroundColor: Colors.white,
   },
-
-  // =========================================================
-  // CABEÇALHO
-  // =========================================================
-
   header: {
     paddingHorizontal: 15,
     paddingTop: 16,
     paddingBottom: 12,
-
     flexDirection: "row",
     alignItems: "flex-start",
     justifyContent: "space-between",
-
     gap: 14,
   },
-
   headerCopy: {
     flex: 1,
-
     gap: 4,
   },
-
   title: {
     color: Colors.inkStrong,
-
     fontFamily: Fonts.bodyBold,
     fontSize: 18,
     lineHeight: 23,
   },
-
   description: {
     color: Colors.muted,
-
     fontFamily: Fonts.body,
     fontSize: 13,
     lineHeight: 19,
   },
-
   closeButton: {
     width: 34,
     height: 34,
-
     alignItems: "center",
     justifyContent: "center",
-
     borderRadius: 9,
   },
-
-  // =========================================================
-  // PESQUISA
-  // =========================================================
-
   searchBox: {
     minHeight: 44,
-
     marginHorizontal: 15,
-
     paddingHorizontal: 12,
-
     flexDirection: "row",
     alignItems: "center",
-
     gap: 8,
-
     borderWidth: 1,
     borderColor: Colors.slate300,
     borderRadius: 11,
-
     backgroundColor: Colors.white,
   },
-
   searchInput: {
+    minWidth: 0,
     flex: 1,
-
     minHeight: 42,
-
     paddingVertical: 0,
-
     color: Colors.ink,
-
     fontFamily: Fonts.body,
     fontSize: 14,
   },
-
-  // =========================================================
-  // META
-  // =========================================================
-
   metaRow: {
     paddingHorizontal: 15,
     paddingTop: 10,
     paddingBottom: 8,
-
     flexDirection: "row",
     justifyContent: "space-between",
-
     gap: 10,
   },
-
   metaText: {
     flexShrink: 1,
-
     color: Colors.slate500,
-
     fontFamily: Fonts.body,
     fontSize: 11,
   },
-
-  // =========================================================
-  // RESUMO
-  // =========================================================
-
   selectedSummary: {
     paddingHorizontal: 15,
     paddingBottom: 10,
-
     flexDirection: "row",
     flexWrap: "wrap",
-
     gap: 6,
   },
-
   selectedSummaryItem: {
     paddingHorizontal: 8,
     paddingVertical: 5,
-
     borderWidth: 1,
     borderColor: Colors.primary100,
     borderRadius: 999,
-
     backgroundColor: Colors.primary50,
   },
-
   selectedSummaryText: {
     color: Colors.primaryDark,
-
     fontFamily: Fonts.bodyBold,
     fontSize: 11,
   },
-
-  // =========================================================
-  // LISTA
-  // =========================================================
-
   list: {
     flexShrink: 1,
   },
-
   listContent: {
     paddingHorizontal: 15,
     paddingTop: 5,
     paddingBottom: 12,
-
     gap: 8,
   },
-
-  // =========================================================
-  // CAUSA
-  // =========================================================
-
   causeCard: {
     minHeight: 58,
-
     overflow: "hidden",
-
     borderWidth: 1,
     borderColor: Colors.slate200,
     borderRadius: 13,
-
     backgroundColor: Colors.white,
   },
-
   causeCardSelected: {
     borderColor: Colors.primary200,
   },
-
   causeMainRow: {
     minHeight: 58,
-
     flexDirection: "row",
     alignItems: "stretch",
   },
-
   causeMainButton: {
     flex: 1,
-
     minHeight: 58,
-
     paddingHorizontal: 12,
     paddingVertical: 9,
-
     flexDirection: "row",
     alignItems: "center",
-
     gap: 9,
   },
-
-  // =========================================================
-  // CHECK
-  // =========================================================
-
   checkBox: {
     width: 23,
     height: 23,
-
     alignItems: "center",
     justifyContent: "center",
-
     borderWidth: 1,
     borderColor: Colors.slate300,
     borderRadius: 7,
   },
-
   checkBoxSelected: {
     borderColor: Colors.primary,
     backgroundColor: Colors.primary,
   },
-
-  // =========================================================
-  // TEXTO DA CAUSA
-  // =========================================================
-
   causeCopy: {
     flex: 1,
-
     minHeight: 36,
-
     justifyContent: "center",
-
     gap: 2,
   },
-
   causeLabel: {
     color: Colors.ink,
-
     fontFamily: Fonts.bodyBold,
     fontSize: 13,
   },
-
   causeCategory: {
     color: Colors.slate500,
-
     fontFamily: Fonts.body,
     fontSize: 11,
   },
-
-  // =========================================================
-  // EM ALTA
-  // =========================================================
-
   featuredBadge: {
     paddingHorizontal: 7,
     paddingVertical: 4,
-
     flexDirection: "row",
     alignItems: "center",
-
     gap: 4,
-
     borderRadius: 999,
-
     backgroundColor: Colors.accent50,
   },
-
   featuredText: {
     color: Colors.accentDark,
-
     fontFamily: Fonts.bodyBold,
     fontSize: 10,
   },
-
-  // =========================================================
-  // EXPANDIR
-  // =========================================================
-
   expandButton: {
     width: 42,
-
     alignItems: "center",
     justifyContent: "center",
-
     borderLeftWidth: 1,
     borderLeftColor: Colors.slate100,
   },
-
   expandButtonDisabled: {
     opacity: 0.35,
   },
-
-  // =========================================================
-  // SUBTÓPICOS
-  // =========================================================
-
   subtopics: {
     paddingHorizontal: 12,
     paddingTop: 10,
     paddingBottom: 12,
-
     flexDirection: "row",
     flexWrap: "wrap",
-
     gap: 7,
-
     borderTopWidth: 1,
     borderTopColor: Colors.slate100,
-
     backgroundColor: Colors.slate50,
   },
-
   subtopic: {
     minHeight: 32,
-
     paddingHorizontal: 8,
     paddingVertical: 5,
-
     flexDirection: "row",
     alignItems: "center",
-
     gap: 5,
-
     borderWidth: 1,
     borderColor: Colors.slate200,
     borderRadius: 999,
-
     backgroundColor: Colors.white,
   },
-
   subtopicSelected: {
     borderColor: Colors.primary200,
     backgroundColor: Colors.primary50,
   },
-
   subtopicHash: {
     color: Colors.primary,
-
     fontFamily: Fonts.bodyExtraBold,
     fontSize: 12,
   },
-
   subtopicText: {
     color: Colors.slate600,
-
     fontFamily: Fonts.body,
     fontSize: 12,
   },
-
   subtopicTextSelected: {
     color: Colors.primaryDark,
   },
-
-  // =========================================================
-  // VAZIO
-  // =========================================================
-
   empty: {
     paddingVertical: 11,
-
     color: Colors.slate500,
-
     fontFamily: Fonts.body,
     fontSize: 12,
   },
-
-  // =========================================================
-  // ERRO
-  // =========================================================
-
   error: {
     paddingHorizontal: 15,
     paddingVertical: 10,
-
     flexDirection: "row",
     alignItems: "center",
-
     gap: 7,
   },
-
   errorText: {
     flex: 1,
-
     color: Colors.dangerDark,
-
     fontFamily: Fonts.bodyBold,
     fontSize: 12,
     lineHeight: 17,
   },
-
-  // =========================================================
-  // FOOTER
-  // =========================================================
-
   footer: {
     paddingHorizontal: 15,
     paddingTop: 12,
     paddingBottom: 15,
-
     borderTopWidth: 1,
     borderTopColor: Colors.slate100,
-
     backgroundColor: Colors.white,
   },
-
   finishButton: {
     width: "100%",
     minHeight: 40,
-
     paddingHorizontal: 14,
     paddingVertical: 8,
-
     alignItems: "center",
     justifyContent: "center",
-
     borderRadius: 10,
-
     backgroundColor: Colors.primary,
   },
-
   finishButtonPressed: {
     opacity: 0.82,
   },
-
   finishButtonText: {
     color: Colors.white,
-
     fontFamily: Fonts.bodyBold,
     fontSize: 13,
   },
-
-  // =========================================================
-  // INTERAÇÃO
-  // =========================================================
-
   pressed: {
     opacity: 0.72,
   },

@@ -18,6 +18,7 @@ import VolunteerProfileForm, {
 import InstitutionRepresentationForm, {
   type RepresentationDraft,
 } from "@/components/profileForms/InstitutionRepresentationForm";
+import OrganizationRepresentationSearch from "@/components/profileForms/OrganizationRepresentationSearch";
 
 import {
   createCollaborationProfile,
@@ -26,14 +27,22 @@ import {
 
 import { Colors } from "@/constants/Colors";
 import { Fonts } from "@/constants/Fonts";
-import { MaterialIcons } from "@react-native-vector-icons/material-icons";
+import MaterialIcons from "@/components/ui/CongIcon";
 import { router, useLocalSearchParams } from "expo-router";
-import { useSession } from "@/contexts/SessionContext";
+import { useSession } from "@/context/SessionContext";
 import { completeOnboarding } from "@/services/onboardingService";
-import { createMyRepresentation } from "@/services/representationService";
+import {
+  cancelMyRepresentationRequest,
+  createMyRepresentation,
+  getMyRepresentations,
+  type MyRepresentation,
+} from "@/services/representationService";
 import { useEffect, useMemo, useState } from "react";
 
 import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Image,
   Modal,
   Pressable,
@@ -43,10 +52,6 @@ import {
   StyleSheet,
 } from "react-native";
 
-
-// =========================================================
-// TIPOS
-// =========================================================
 
 type CollaborationRole =
   | "developer"
@@ -71,6 +76,7 @@ type WorkspaceItem = {
 
 type RepresentationMode =
   | "choose"
+  | "search"
   | "create";
 
 interface PersonalDraftMap {
@@ -80,9 +86,6 @@ interface PersonalDraftMap {
   volunteer: VolunteerProfileFormData;
 }
 
-// =========================================================
-// LABELS
-// =========================================================
 
 const ROLE_LABELS: Record<
   CollaborationRole,
@@ -101,7 +104,7 @@ const ROLE_ICONS: Record<
   developer: "code",
   designer: "palette",
   translator: "translate",
-  volunteer: "person-outline",
+  volunteer: "volunteer-activism",
 };
 
 const REPRESENTATION_LABELS: Record<
@@ -120,9 +123,6 @@ const REPRESENTATION_ICONS: Record<
   company: "work-outline",
 };
 
-// =========================================================
-// HELPERS
-// =========================================================
 
 function roleKey(
   role: CollaborationRole,
@@ -177,9 +177,11 @@ function parseParam(
     .filter(Boolean);
 }
 
-// =========================================================
-// DRAFTS
-// =========================================================
+function optionalText(value: string): string | undefined {
+  const normalized = value.trim();
+  return normalized || undefined;
+}
+
 
 function createDeveloperDraft(): DeveloperProfileFormData {
   return {
@@ -249,10 +251,8 @@ function createRepresentationDraft(): RepresentationDraft {
   };
 }
 
-// =========================================================
-// COMPONENTE
-// =========================================================
 
+// Preenchimento dos perfis escolhidos no primeiro acesso.
 export default function CompleteProfiles() {
   const { restore } = useSession();
   const [finishError, setFinishError] = useState("");
@@ -261,9 +261,6 @@ export default function CompleteProfiles() {
     representations?: string;
   }>();
 
-  // =======================================================
-  // OPÇÕES VINDAS DO ROLE SELECTION
-  // =======================================================
 
   const roles = useMemo<
     CollaborationRole[]
@@ -281,9 +278,6 @@ export default function CompleteProfiles() {
     ).filter(isRepresentation);
   }, [params.representations]);
 
-  // =======================================================
-  // WORKSPACE
-  // =======================================================
 
   const workspaceItems =
     useMemo<WorkspaceItem[]>(() => {
@@ -337,9 +331,6 @@ export default function CompleteProfiles() {
     }
   }, [activeKey, workspaceItems]);
 
-  // =======================================================
-  // ESTADOS
-  // =======================================================
 
   const [
     completedItems,
@@ -362,9 +353,12 @@ export default function CompleteProfiles() {
       "choose",
     );
 
-  // =======================================================
-  // DRAFTS DOS PERFIS
-  // =======================================================
+  const [representations, setRepresentations] =
+    useState<MyRepresentation[]>([]);
+
+  const [representationsLoading, setRepresentationsLoading] =
+    useState(true);
+
 
   const [
     developerDraft,
@@ -410,9 +404,41 @@ export default function CompleteProfiles() {
       createRepresentationDraft(),
   });
 
-  // =======================================================
-  // ITEM ATUAL
-  // =======================================================
+  useEffect(() => {
+    let cancelled = false;
+
+    setRepresentationsLoading(true);
+    void getMyRepresentations()
+      .then((result) => {
+        if (cancelled) return;
+        setRepresentations(result);
+        setCompletedItems((current) => {
+          const next = new Set(current);
+          for (const representation of result) {
+            if (representation.status === "active" || representation.status === "pending") {
+              next.add(representationKey(representation.organizationType));
+            }
+          }
+          return [...next];
+        });
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setFinishError(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível carregar seus vínculos institucionais.",
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setRepresentationsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
 
   const activeItem =
     workspaceItems.find(
@@ -441,9 +467,14 @@ export default function CompleteProfiles() {
       ) as OnboardingRepresentation)
       : null;
 
-  // =======================================================
-  // PROGRESSO
-  // =======================================================
+  const activeRepresentationRecord = activeRepresentation
+    ? representations.find(
+      (representation) =>
+        representation.organizationType === activeRepresentation &&
+        (representation.status === "active" || representation.status === "pending"),
+    ) ?? null
+    : null;
+
 
   const completedCount =
     workspaceItems.filter((item) =>
@@ -466,9 +497,6 @@ export default function CompleteProfiles() {
         totalCount) *
       100;
 
-  // =======================================================
-  // MARCAR COMO CONCLUÍDO
-  // =======================================================
 
   function markCompleted(
     key: WorkspaceKey,
@@ -489,10 +517,8 @@ export default function CompleteProfiles() {
     );
   }
 
-  // =======================================================
-  // PRÓXIMO ITEM
-  // =======================================================
 
+  // Avança entre os perfis escolhidos.
   function moveToNext(
     currentKey: WorkspaceKey,
   ) {
@@ -519,10 +545,8 @@ export default function CompleteProfiles() {
     }
   }
 
-  // =======================================================
-  // SALVAR PERFIL
-  // =======================================================
 
+  // Salva o perfil de colaboração preenchido.
   async function saveRole<
     R extends CollaborationRole,
   >(
@@ -667,9 +691,6 @@ export default function CompleteProfiles() {
     }
   }
 
-  // =======================================================
-  // REPRESENTAÇÃO
-  // =======================================================
 
   function updateRepresentationDraft<
     K extends keyof RepresentationDraft,
@@ -698,44 +719,108 @@ export default function CompleteProfiles() {
     );
   }
 
+  // Envia os dados de representação institucional.
   async function saveRepresentation() {
-    if (
-      !activeRepresentation ||
-      saving
-    ) {
+    if (!activeRepresentation || saving) {
       return;
     }
 
     setSaving(true);
+    setFinishError("");
 
     try {
-      await createMyRepresentation(
-        activeRepresentation,
-        representationDrafts[activeRepresentation],
-      );
-      const key =
-        representationKey(
-          activeRepresentation,
-        );
+      const draft = representationDrafts[activeRepresentation];
+      const representation = await createMyRepresentation({
+        organizationType: activeRepresentation,
+        name: draft.name.trim(),
+        legalName: optionalText(draft.legalName),
+        cnpj: optionalText(draft.cnpj),
+        email: draft.email.trim(),
+        phone: draft.phone.trim(),
+        description: draft.description.trim(),
+        cep: draft.cep.trim(),
+        street: draft.street.trim(),
+        district: draft.district.trim(),
+        number: draft.number.trim(),
+        complement: optionalText(draft.complement),
+        city: draft.city.trim(),
+        state: draft.state.trim(),
+        initiativeKind:
+          activeRepresentation === "company"
+            ? "formal"
+            : draft.initiativeKind,
+        areas: draft.areas,
+        supportTypes:
+          activeRepresentation === "company"
+            ? draft.supportTypes
+            : [],
+      });
 
+      setRepresentations((current) => [
+        ...current.filter((item) => item.id !== representation.id),
+        representation,
+      ]);
+
+      const key = representationKey(activeRepresentation);
       markCompleted(key);
-
-      setRepresentationMode(
-        "choose",
-      );
-
+      setRepresentationDrafts((current) => ({
+        ...current,
+        [activeRepresentation]: createRepresentationDraft(),
+      }));
+      setRepresentationMode("choose");
       moveToNext(key);
     } catch (error) {
       console.error("Erro ao cadastrar representação:", error);
-      setFinishError("Não foi possível cadastrar a organização. Confira os dados e tente novamente.");
+      setFinishError(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível cadastrar a organização. Confira os dados e tente novamente.",
+      );
     } finally {
       setSaving(false);
     }
   }
 
-  // =======================================================
-  // REVER ESCOLHAS
-  // =======================================================
+  function handleRepresentationRequested(representation: MyRepresentation) {
+    setRepresentations((current) => [
+      ...current.filter((item) => item.id !== representation.id),
+      representation,
+    ]);
+
+    const key = representationKey(representation.organizationType);
+    markCompleted(key);
+    setRepresentationMode("choose");
+    setFinishError("");
+    moveToNext(key);
+  }
+
+  // Cancela uma solicitação de vínculo pendente.
+  async function cancelRepresentationRequest() {
+    if (!activeRepresentationRecord || activeRepresentationRecord.status !== "pending" || saving) {
+      return;
+    }
+
+    setSaving(true);
+    setFinishError("");
+    try {
+      await cancelMyRepresentationRequest(activeRepresentationRecord.id);
+      setRepresentations((current) =>
+        current.filter((item) => item.id !== activeRepresentationRecord.id),
+      );
+      const key = representationKey(activeRepresentationRecord.organizationType);
+      setCompletedItems((current) => current.filter((item) => item !== key));
+      setRepresentationMode("choose");
+    } catch (error) {
+      setFinishError(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível cancelar essa solicitação agora.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
 
   function handleReviewChoices() {
     router.replace(
@@ -743,9 +828,6 @@ export default function CompleteProfiles() {
     );
   }
 
-  // =======================================================
-  // FINALIZAR
-  // =======================================================
 
   function handleFinish() {
     if (
@@ -758,6 +840,7 @@ export default function CompleteProfiles() {
     setWelcomeOpen(true);
   }
 
+  // Conclui o primeiro acesso.
   async function handleFinishOnboarding() {
     if (saving) return;
     setSaving(true);
@@ -770,7 +853,7 @@ export default function CompleteProfiles() {
         throw new Error("Não foi possível confirmar a conclusão do cadastro.");
       }
       setWelcomeOpen(false);
-      router.replace("/(tabs)/community");
+      router.replace("/(tabs)/home");
     } catch {
       setFinishError("Não foi possível concluir seu cadastro. Tente novamente.");
     } finally {
@@ -778,9 +861,6 @@ export default function CompleteProfiles() {
     }
   }
 
-  // =======================================================
-  // SEM PERFIS
-  // =======================================================
 
   if (
     workspaceItems.length === 0
@@ -835,15 +915,9 @@ export default function CompleteProfiles() {
     );
   }
 
-  // =======================================================
-  // RENDER
-  // =======================================================
 
   return (
     <SafeAreaView edges={["top"]} style={styles.page}>
-      {/* =================================================
-          TOPO
-      ================================================= */}
 
       <View style={styles.topbar}>
         <Text style={styles.logo}>
@@ -879,7 +953,10 @@ export default function CompleteProfiles() {
         </Pressable>
       </View>
 
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <ScrollView
+        automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+        keyboardDismissMode="on-drag"
         style={styles.scroll}
         contentContainerStyle={
           styles.content
@@ -889,9 +966,6 @@ export default function CompleteProfiles() {
         }
         keyboardShouldPersistTaps="handled"
       >
-        {/* =================================================
-            HERO
-        ================================================= */}
 
         <View style={styles.hero}>
           <Text
@@ -934,9 +1008,6 @@ export default function CompleteProfiles() {
           </Text>
         </View>
 
-        {/* =================================================
-            PROGRESSO + NAVEGAÇÃO
-        ================================================= */}
 
         <View style={styles.sidebar}>
           <View
@@ -1046,7 +1117,7 @@ export default function CompleteProfiles() {
                     >
                       <MaterialIcons
                         name={
-                          item.icon as any
+                          item.icon
                         }
                         size={17}
                         color={
@@ -1114,9 +1185,6 @@ export default function CompleteProfiles() {
           </ScrollView>
         </View>
 
-        {/* =================================================
-            PAINEL
-        ================================================= */}
 
         <View style={styles.panel}>
           <View
@@ -1139,7 +1207,7 @@ export default function CompleteProfiles() {
                 >
                   <MaterialIcons
                     name={
-                      activeItem.icon as any
+                      activeItem.icon
                     }
                     size={22}
                     color={
@@ -1174,9 +1242,6 @@ export default function CompleteProfiles() {
                 </View>
               </View>
 
-              {/* =========================================
-                  DESENVOLVEDOR
-              ========================================= */}
 
               {activeRole ===
                 "developer" && (
@@ -1235,9 +1300,6 @@ export default function CompleteProfiles() {
                   />
                 )}
 
-              {/* =========================================
-                  DESIGNER
-              ========================================= */}
 
               {activeRole ===
                 "designer" && (
@@ -1296,9 +1358,6 @@ export default function CompleteProfiles() {
                   />
                 )}
 
-              {/* =========================================
-                  TRADUTOR
-              ========================================= */}
 
               {activeRole ===
                 "translator" && (
@@ -1357,9 +1416,6 @@ export default function CompleteProfiles() {
                   />
                 )}
 
-              {/* =========================================
-                  VOLUNTÁRIO
-              ========================================= */}
 
               {activeRole ===
                 "volunteer" && (
@@ -1407,191 +1463,129 @@ export default function CompleteProfiles() {
                   />
                 )}
 
-              {/* =========================================
-                  REPRESENTAÇÃO
-              ========================================= */}
 
               {activeRepresentation && (
-                <View
-                  style={
-                    styles.representationArea
-                  }
-                >
-                  {completedItems.includes(
-                    representationKey(
-                      activeRepresentation,
-                    ),
-                  ) ? (
-                    <View
-                      style={
-                        styles.completedCard
-                      }
-                    >
-                      <View
-                        style={
-                          styles.completedIcon
-                        }
-                      >
+                <View style={styles.representationArea}>
+                  {finishError ? (
+                    <Text style={styles.finishError}>
+                      {finishError}
+                    </Text>
+                  ) : null}
+
+                  {representationsLoading ? (
+                    <View style={styles.loadingRepresentations}>
+                      <ActivityIndicator color={Colors.primary} />
+                      <Text style={styles.completedText}>Carregando seus vínculos...</Text>
+                    </View>
+                  ) : activeRepresentationRecord ? (
+                    <View style={styles.completedCard}>
+                      <View style={styles.completedIcon}>
                         <MaterialIcons
-                          name="check"
+                          name={activeRepresentationRecord.status === "pending" ? "schedule" : "check"}
                           size={20}
-                          color={
-                            Colors.greenVivid
-                          }
+                          color={activeRepresentationRecord.status === "pending" ? Colors.accentDark : Colors.greenVivid}
                         />
                       </View>
 
-                      <View
-                        style={
-                          styles.completedCopy
-                        }
-                      >
-                        <Text
-                          style={
-                            styles.completedTitle
-                          }
-                        >
-                          Representação
-                          configurada
+                      <View style={styles.completedCopy}>
+                        <Text style={styles.completedTitle}>
+                          {activeRepresentationRecord.organizationName}
+                        </Text>
+                        <Text style={styles.completedText}>
+                          {activeRepresentationRecord.status === "pending"
+                            ? "Solicitação enviada. A instituição ainda precisa aprovar seu vínculo."
+                            : "Você já está vinculado a esta instituição."}
+                        </Text>
+                        <Text style={[styles.completedText, { marginTop: 4 }]}>
+                          {activeRepresentationRecord.organizationType === "company"
+                            ? "Empresa apoiadora"
+                            : "ONG ou projeto social"} · {activeRepresentationRecord.roleName}
                         </Text>
 
-                        <Text
-                          style={
-                            styles.completedText
-                          }
-                        >
-                          As informações
-                          desta representação
-                          já foram
-                          preenchidas.
-                        </Text>
-
-                        <Pressable
-                          style={
-                            styles.editRepresentationButton
-                          }
-                          onPress={() =>
-                            setRepresentationMode(
-                              "create",
-                            )
-                          }
-                        >
-                          <Text
-                            style={
-                              styles.editRepresentationText
-                            }
+                        {activeRepresentationRecord.status === "pending" ? (
+                          <Pressable
+                            style={styles.editRepresentationButton}
+                            onPress={() => void cancelRepresentationRequest()}
+                            disabled={saving}
                           >
-                            Editar dados
-                          </Text>
-                        </Pressable>
+                            <Text style={styles.editRepresentationText}>
+                              {saving ? "Cancelando..." : "Cancelar solicitação"}
+                            </Text>
+                          </Pressable>
+                        ) : null}
                       </View>
                     </View>
-                  ) : representationMode ===
-                    "choose" ? (
-                    <View
-                      style={
-                        styles.choiceGrid
-                      }
-                    >
+                  ) : representationMode === "choose" ? (
+                    <View style={styles.choiceGrid}>
                       <Pressable
-                        style={({
-                          pressed,
-                        }) => [
-                            styles.choiceCard,
-                            pressed &&
-                            styles.buttonPressed,
-                          ]}
-                        onPress={() =>
-                          setRepresentationMode(
-                            "create",
-                          )
-                        }
+                        style={({ pressed }) => [styles.choiceCard, pressed && styles.buttonPressed]}
+                        onPress={() => {
+                          setFinishError("");
+                          setRepresentationMode("search");
+                        }}
                       >
-                        <View
-                          style={
-                            styles.choiceIcon
-                          }
-                        >
-                          <MaterialIcons
-                            name="add-business"
-                            size={24}
-                            color={
-                              Colors.primaryDark
-                            }
-                          />
+                        <View style={styles.choiceIcon}>
+                          <MaterialIcons name="search" size={24} color={Colors.primaryDark} />
                         </View>
+                        <Text style={styles.choiceTitle}>Encontrar uma instituição</Text>
+                        <Text style={styles.choiceText}>
+                          Procure primeiro uma instituição já cadastrada e solicite seu vínculo.
+                        </Text>
+                        <View style={styles.choiceAction}>
+                          <Text style={styles.choiceActionText}>Procurar</Text>
+                          <MaterialIcons name="arrow-forward" size={17} color={Colors.primary} />
+                        </View>
+                      </Pressable>
 
-                        <Text
-                          style={
-                            styles.choiceTitle
-                          }
-                        >
-                          {activeRepresentation ===
-                            "ngo"
+                      <Pressable
+                        style={({ pressed }) => [styles.choiceCard, pressed && styles.buttonPressed]}
+                        onPress={() => {
+                          setFinishError("");
+                          setRepresentationMode("create");
+                        }}
+                      >
+                        <View style={styles.choiceIcon}>
+                          <MaterialIcons name="add-business" size={24} color={Colors.primaryDark} />
+                        </View>
+                        <Text style={styles.choiceTitle}>
+                          {activeRepresentation === "ngo"
                             ? "Cadastrar organização ou iniciativa"
                             : "Cadastrar empresa"}
                         </Text>
-
-                        <Text
-                          style={
-                            styles.choiceText
-                          }
-                        >
-                          {activeRepresentation ===
-                            "ngo"
-                            ? "Cadastre uma organização formal, projeto independente ou ação pontual."
+                        <Text style={styles.choiceText}>
+                          {activeRepresentation === "ngo"
+                            ? "Inclui organização formal, projeto independente ou ação pontual."
                             : "Cadastre os dados essenciais da empresa apoiadora."}
                         </Text>
-
-                        <View
-                          style={
-                            styles.choiceAction
-                          }
-                        >
-                          <Text
-                            style={
-                              styles.choiceActionText
-                            }
-                          >
-                            Cadastrar
-                          </Text>
-
-                          <MaterialIcons
-                            name="arrow-forward"
-                            size={17}
-                            color={
-                              Colors.primary
-                            }
-                          />
+                        <View style={styles.choiceAction}>
+                          <Text style={styles.choiceActionText}>Cadastrar</Text>
+                          <MaterialIcons name="arrow-forward" size={17} color={Colors.primary} />
                         </View>
                       </Pressable>
                     </View>
-                  ) : (
-                    <>
-                    {finishError ? <Text style={{ color: Colors.error, marginBottom: 12 }}>{finishError}</Text> : null}
-                    <InstitutionRepresentationForm
-                      type={
-                        activeRepresentation
-                      }
-                      draft={
-                        representationDrafts[
-                        activeRepresentation
-                        ]
-                      }
+                  ) : representationMode === "search" ? (
+                    <OrganizationRepresentationSearch
+                      type={activeRepresentation}
                       saving={saving}
-                      onBack={() =>
-                        setRepresentationMode(
-                          "choose",
-                        )
-                      }
-                      onChange={
-                        updateRepresentationDraft
-                      }
-                      onSubmit={
-                        saveRepresentation
-                      }
+                      onBack={() => {
+                        setFinishError("");
+                        setRepresentationMode("choose");
+                      }}
+                      onRequested={handleRepresentationRequested}
+                      onError={setFinishError}
                     />
-                    </>
+                  ) : (
+                    <InstitutionRepresentationForm
+                      type={activeRepresentation}
+                      draft={representationDrafts[activeRepresentation]}
+                      saving={saving}
+                      onBack={() => {
+                        setFinishError("");
+                        setRepresentationMode("choose");
+                      }}
+                      onChange={updateRepresentationDraft}
+                      onSubmit={saveRepresentation}
+                    />
                   )}
                 </View>
               )}
@@ -1599,9 +1593,6 @@ export default function CompleteProfiles() {
           ) : null}
         </View>
 
-        {/* =================================================
-            MASCOTE
-        ================================================= */}
 
         <View
           style={styles.bandoCard}
@@ -1639,9 +1630,6 @@ export default function CompleteProfiles() {
           </View>
         </View>
 
-        {/* =================================================
-            FINALIZAR
-        ================================================= */}
 
         <Pressable
           style={({ pressed }) => [
@@ -1682,10 +1670,8 @@ export default function CompleteProfiles() {
           </Text>
         </Pressable>
       </ScrollView>
+      </KeyboardAvoidingView>
 
-      {/* ===================================================
-          MODAL FINAL
-      =================================================== */}
 
       <Modal
         visible={welcomeOpen}
@@ -1734,7 +1720,7 @@ export default function CompleteProfiles() {
               participar.
             </Text>
             {finishError ? (
-              <Text style={{ color: Colors.error, textAlign: "center", marginBottom: 12 }}>
+              <Text style={styles.finishErrorCentered}>
                 {finishError}
               </Text>
             ) : null}
@@ -1770,14 +1756,25 @@ export default function CompleteProfiles() {
   );
 }
 
-// =========================================================
-// ESTILOS
-// =========================================================
 
 const styles = StyleSheet.create({
-  // =========================================================
-  // BASE
-  // =========================================================
+  flex: {
+    flex: 1,
+  },
+  finishError: {
+    color: Colors.error,
+    marginBottom: 12,
+  },
+  finishErrorCentered: {
+    color: Colors.error,
+    textAlign: "center",
+    marginBottom: 12,
+  },
+  loadingRepresentations: {
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 30,
+  },
 
   page: {
     flex: 1,
@@ -1799,9 +1796,6 @@ const styles = StyleSheet.create({
     opacity: 0.72,
   },
 
-  // =========================================================
-  // TOPO
-  // =========================================================
 
   topbar: {
     minHeight: 58,
@@ -1836,9 +1830,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
 
-  // =========================================================
-  // HERO
-  // =========================================================
 
   hero: {
     alignItems: "center",
@@ -1894,11 +1885,6 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     textAlign: "center",
   },
-
-  // =========================================================
-  // PROGRESSO / NAVEGAÇÃO
-  // =========================================================
-
   sidebar: {
     width: "100%",
     marginBottom: 12,
@@ -2008,9 +1994,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
 
-  // =========================================================
-  // PAINEL
-  // =========================================================
 
   panel: {
     position: "relative",
@@ -2067,9 +2050,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
   },
 
-  // =========================================================
-  // REPRESENTAÇÃO
-  // =========================================================
 
   representationArea: {
     width: "100%",
@@ -2128,9 +2108,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
 
-  // =========================================================
-  // REPRESENTAÇÃO CONCLUÍDA
-  // =========================================================
 
   completedCard: {
     width: "100%",
@@ -2182,9 +2159,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
 
-  // =========================================================
-  // MASCOTE
-  // =========================================================
 
   bandoCard: {
     width: "100%",
@@ -2225,9 +2199,6 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
 
-  // =========================================================
-  // FINALIZAR
-  // =========================================================
 
   finishButton: {
     width: "100%",
@@ -2262,9 +2233,6 @@ const styles = StyleSheet.create({
     color: Colors.slate500,
   },
 
-  // =========================================================
-  // SEM PERFIL
-  // =========================================================
 
   emptyPage: {
     flex: 1,
@@ -2308,9 +2276,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
 
-  // =========================================================
-  // MODAL FINAL
-  // =========================================================
 
   modalOverlay: {
     flex: 1,

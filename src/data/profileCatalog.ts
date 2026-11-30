@@ -1,6 +1,4 @@
-// =========================================================
-// TIPOS
-// =========================================================
+// Opções disponíveis nos formulários de perfis.
 
 export interface CauseOption {
   id: string;
@@ -16,9 +14,6 @@ export interface LanguageOption {
   code: string;
 }
 
-// =========================================================
-// CAUSAS
-// =========================================================
 
 export const CAUSE_OPTIONS: readonly CauseOption[] = [
   {
@@ -244,9 +239,6 @@ export const CAUSE_OPTIONS: readonly CauseOption[] = [
   },
 ];
 
-// =========================================================
-// SERIALIZAÇÃO DAS CAUSAS
-// =========================================================
 
 export const CAUSE_SUBTOPIC_SEPARATOR = "::";
 
@@ -280,9 +272,6 @@ export function causeSelectionLabel(
   return subtopic ? `#${subtopic}` : parent;
 }
 
-// =========================================================
-// ATIVIDADES DE VOLUNTARIADO
-// =========================================================
 
 export const VOLUNTEER_ACTIVITY_OPTIONS = [
   "Atendimento em bazar",
@@ -303,9 +292,6 @@ export const VOLUNTEER_ACTIVITY_OPTIONS = [
   "Apoio em campanhas",
 ] as const;
 
-// =========================================================
-// DESIGN
-// =========================================================
 
 export const DESIGN_SPECIALTY_OPTIONS = [
   "UI Design",
@@ -335,9 +321,6 @@ export const DESIGN_TOOL_OPTIONS = [
   "Penpot",
 ] as const;
 
-// =========================================================
-// TECNOLOGIAS
-// =========================================================
 
 export const TECHNOLOGY_OPTIONS = [
   "JavaScript",
@@ -370,9 +353,6 @@ export const TECHNOLOGY_OPTIONS = [
   "Playwright",
 ] as const;
 
-// =========================================================
-// IDIOMAS
-// =========================================================
 
 export const LANGUAGE_OPTIONS: readonly LanguageOption[] = [
   {
@@ -437,9 +417,6 @@ export const LANGUAGE_OPTIONS: readonly LanguageOption[] = [
   },
 ];
 
-// =========================================================
-// ACESSIBILIDADE
-// =========================================================
 
 export const ACCESSIBILITY_SKILL_OPTIONS = [
   {
@@ -464,9 +441,6 @@ export const ACCESSIBILITY_SKILL_OPTIONS = [
   },
 ] as const;
 
-// =========================================================
-// APOIO DE EMPRESAS
-// =========================================================
 
 export const COMPANY_SUPPORT_OPTIONS = [
   "Recursos financeiros",

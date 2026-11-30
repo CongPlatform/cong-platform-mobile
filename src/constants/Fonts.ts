@@ -1,9 +1,6 @@
+// Fontes utilizadas na interface.
 export const Fonts = {
-  // ==================================================
-  // FAMÍLIAS
-  // ==================================================
 
-  // Inter - textos e interface
   body: "Inter",
   bodyMedium: "InterMedium",
   bodySemiBold: "InterSemiBold",
@@ -11,28 +8,20 @@ export const Fonts = {
   bodyExtraBold: "InterExtraBold",
   bodyBlack: "InterBlack",
 
-  // Short Stack - identidade visual e títulos
   brand: "ShortStack",
 
   mono: "monospace",
   system: "System",
 
-  // Apelidos
   interface: "Inter",
   heading: "ShortStack",
   code: "monospace",
 
-  // ==================================================
-  // AUTENTICAÇÃO
-  // ==================================================
 
   authWelcomeTitle: 38,
   authCardTitle: 30,
   authWelcomeTitleMobile: 38,
 
-  // ==================================================
-  // TAMANHOS BÁSICOS
-  // ==================================================
 
   "4xs": 8,
   "3xs": 9,
@@ -53,9 +42,6 @@ export const Fonts = {
   "8xl": 96,
   "9xl": 128,
 
-  // ==================================================
-  // TAMANHOS SEMÂNTICOS
-  // ==================================================
 
   caption: 10,
   labelSmall: 11,
@@ -66,9 +52,6 @@ export const Fonts = {
   bodyNormal: 16,
   bodyLarge: 18,
 
-  // ==================================================
-  // TÍTULOS
-  // ==================================================
 
   display: 64,
 
@@ -79,9 +62,6 @@ export const Fonts = {
   h5: 18,
   h6: 16,
 
-  // ==================================================
-  // PESOS
-  // ==================================================
 
   light: "300" as const,
   regular: "400" as const,
@@ -91,15 +71,11 @@ export const Fonts = {
   extrabold: "800" as const,
   black: "900" as const,
 
-  // Pesos semânticos
   weightBody: "400" as const,
   weightLabel: "600" as const,
   weightTitle: "700" as const,
   weightDisplay: "800" as const,
 
-  // ==================================================
-  // ALTURA DE LINHA
-  // ==================================================
 
   lineNone: 1,
   lineDisplay: 0.95,
@@ -112,9 +88,6 @@ export const Fonts = {
   lineRelaxed: 1.7,
   lineLoose: 1.8,
 
-  // ==================================================
-  // ESPAÇAMENTO ENTRE LETRAS
-  // ==================================================
 
   trackingTighter: -0.06,
   trackingTight: -0.04,
@@ -125,32 +98,20 @@ export const Fonts = {
   trackingWidest: 0.14,
   trackingLabel: 0.1,
 
-  // ==================================================
-  // REGISTRO
-  // ==================================================
 
   registerTitle: 40,
   registerFormTitle: 32,
   registerSuccessTitle: 36,
 
-  // ==================================================
-  // PROCESSO
-  // ==================================================
 
   processTitle: 42,
   processDescription: 16,
   processStepHeading: 20,
   processStepNumber: 17,
 
-  // ==================================================
-  // RODAPÉ
-  // ==================================================
 
   footerBody: 13,
 
-  // ==================================================
-  // PAPEL
-  // ==================================================
 
   paperTitle: 32,
   paperMessage: 16,
@@ -158,17 +119,11 @@ export const Fonts = {
   paperValue: 17,
   paperButton: 16,
 
-  // ==================================================
-  // RESULTADOS
-  // ==================================================
 
   resultsTitle: 38,
   resultsDescription: 16,
   resultsNumber: 42,
 
-  // ==================================================
-  // DETALHES
-  // ==================================================
 
   detailsTitle: 36,
   detailsDescription: 16,

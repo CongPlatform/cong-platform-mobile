@@ -1,8 +1,6 @@
+// Dados da conta e atualização do perfil pela API.
 import { apiRequest } from "./api";
 
-// ==================================================
-// TIPOS
-// ==================================================
 
 export type AccountAuthProvider = "email" | "google" | "github";
 
@@ -22,10 +20,10 @@ export interface AccountUser {
   avatarPath: string | null;
   authentication: AccountAuthentication;
   onboardingStep:
-    | "identity"
-    | "roles"
-    | "profiles"
-    | "completed";
+  | "identity"
+  | "roles"
+  | "profiles"
+  | "completed";
   onboardingRoles: string[];
   onboardingRepresentations: string[];
   createdAt: string;
@@ -50,10 +48,8 @@ export interface UpdateAccountInput {
   bio?: string | null;
 }
 
-// ==================================================
-// DISPONIBILIDADE DO USERNAME
-// ==================================================
 
+/** GET /api/account/me/username-availability. Envia o nome de usuário na query e retorna se está disponível. */
 export async function checkUsernameAvailability(
   username: string,
 ): Promise<boolean> {
@@ -72,10 +68,9 @@ export async function checkUsernameAvailability(
   return response.available;
 }
 
-// ==================================================
-// CARREGAR CONTA
-// ==================================================
 
+// Busca as informações da conta autenticada.
+/** GET /api/account/me. Retorna os dados da conta, incluindo o estado do primeiro acesso. */
 export async function getMyAccount(): Promise<AccountUser> {
   const response = await apiRequest<{ user: AccountUser }>(
     "/api/account/me",
@@ -84,10 +79,9 @@ export async function getMyAccount(): Promise<AccountUser> {
   return response.user;
 }
 
-// ==================================================
-// ATUALIZAR CONTA
-// ==================================================
 
+// Envia as mudanças do perfil.
+/** PATCH /api/account/me. Recebe os campos alterados e retorna a conta atualizada. */
 export async function updateAccount(
   data: UpdateAccountInput,
 ): Promise<AccountUser> {

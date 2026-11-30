@@ -1,6 +1,7 @@
 import { Redirect } from "expo-router";
-import { useSession } from "@/contexts/SessionContext";
+import { useSession } from "@/context/SessionContext";
 
+// Encaminha o usuário conforme a sessão e o cadastro.
 export default function Index() {
   const {
     user,
@@ -36,7 +37,7 @@ export default function Index() {
 
     case "completed":
       return (
-        <Redirect href="/(tabs)/community" />
+        <Redirect href="/(tabs)/home" />
       );
 
     default:

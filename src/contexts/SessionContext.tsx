@@ -1,3 +1,4 @@
+// Sessão compartilhada entre as telas do aplicativo.
 import {
   getMyAccount,
   type AccountUser,
@@ -11,7 +12,9 @@ import {
   type LoginCredentials,
   type RegisterCredentials,
 } from "@/services/authService";
+import { clearRoutineLocalReminders } from "@/services/activityNotificationService";
 import { ApiError } from "@/services/api";
+import { clearCommunityIdentityCache } from "@/services/communityIdentityService";
 import {
   clearSession,
   getSession,
@@ -40,11 +43,13 @@ interface SessionContextValue {
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
+// Mantém os dados da conta disponíveis nas telas.
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [account, setAccount] = useState<AccountUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Tenta recuperar a sessão salva.
   const restore = useCallback(
     async (showLoading = false): Promise<AccountUser | null> => {
       if (showLoading) {
@@ -57,6 +62,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const session = await getSession();
 
         if (!session) {
+          await clearRoutineLocalReminders();
+          clearCommunityIdentityCache();
           setUser(null);
           setAccount(null);
           return null;
@@ -74,8 +81,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } catch (cause) {
         if (cause instanceof ApiError && cause.status === 401) {
           await clearSession();
+          await clearRoutineLocalReminders();
+          clearCommunityIdentityCache();
           setUser(null);
           setAccount(null);
+        } else if (cause instanceof ApiError) {
+          setError(cause.message);
         } else {
           setError(
             "Não foi possível carregar sua conta. Verifique a conexão e tente novamente.",
@@ -93,12 +104,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void restore(true);
   }, [restore]);
+  // Atualiza a sessão depois de entrar.
   const signIn = useCallback(
     async (credentials: LoginCredentials): Promise<AccountUser> => {
       const result = await login(credentials);
       setUser(result.user);
 
       const currentAccount = await getMyAccount();
+      clearCommunityIdentityCache();
       setAccount(currentAccount);
       setError(null);
 
@@ -115,12 +128,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  // Encerra a sessão e limpa os dados em memória.
   const signOut = useCallback(async (): Promise<void> => {
     try {
       await logout();
     } catch {
       // O logout local ainda ocorre quando o servidor está indisponível.
     } finally {
+      await clearRoutineLocalReminders();
+      clearCommunityIdentityCache();
       setUser(null);
       setAccount(null);
       setError(null);

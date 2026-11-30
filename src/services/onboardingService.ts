@@ -1,8 +1,6 @@
+// Salvamento das etapas do primeiro acesso.
 import { apiRequest } from "./api";
 
-// ==================================================
-// TIPOS
-// ==================================================
 
 export interface OnboardingIdentityInput {
   displayName: string;
@@ -29,10 +27,8 @@ interface MessageResponse {
   message: string;
 }
 
-// ==================================================
-// IDENTIDADE
-// ==================================================
 
+/** PATCH /api/account/me/onboarding/identity. Envia nome, pronome e nome de usuário; confirma o salvamento. */
 export async function saveOnboardingIdentity(
   input: OnboardingIdentityInput,
 ): Promise<void> {
@@ -45,10 +41,8 @@ export async function saveOnboardingIdentity(
   );
 }
 
-// ==================================================
-// PARTICIPAÇÃO
-// ==================================================
 
+/** PUT /api/account/me/onboarding/participation. Envia os papéis e representações selecionados; confirma o salvamento. */
 export async function saveOnboardingParticipation(
   input: OnboardingParticipationInput,
 ): Promise<void> {
@@ -65,10 +59,8 @@ export async function saveOnboardingParticipation(
   );
 }
 
-// ==================================================
-// CONCLUSÃO
-// ==================================================
 
+/** POST /api/account/me/onboarding/complete. Finaliza o primeiro acesso; retorna confirmação do servidor. */
 export async function completeOnboarding(): Promise<void> {
   await apiRequest<MessageResponse>(
     "/api/account/me/onboarding/complete",

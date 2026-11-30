@@ -2,8 +2,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Colors } from "@/constants/Colors";
 import { Fonts } from "@/constants/Fonts";
 import { saveOnboardingParticipation } from "@/services/onboardingService";
-import { useSession } from "@/contexts/SessionContext";
-import { MaterialIcons } from "@react-native-vector-icons/material-icons";
+import { useSession } from "@/context/SessionContext";
+import MaterialIcons from "@/components/ui/CongIcon";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import {
@@ -16,10 +16,6 @@ import {
   StyleSheet,
 } from "react-native";
 
-
-// =========================================================
-// TIPOS
-// =========================================================
 
 type CollaborationRole =
   | "developer"
@@ -57,9 +53,6 @@ type SelectedItem =
     item: RepresentationDefinition;
   };
 
-// =========================================================
-// OPÇÕES
-// =========================================================
 
 const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
   {
@@ -115,10 +108,8 @@ const REPRESENTATION_DEFINITIONS: readonly RepresentationDefinition[] = [
   },
 ];
 
-// =========================================================
-// COMPONENTE
-// =========================================================
 
+// Escolha das formas de participação na CONG.
 export default function RoleSelection() {
   const { signOut, restore } = useSession();
   const [selectedRoles, setSelectedRoles] =
@@ -135,9 +126,6 @@ export default function RoleSelection() {
   const [errorMessage, setErrorMessage] =
     useState("");
 
-  // =======================================================
-  // SELEÇÕES
-  // =======================================================
 
   const selectedItems = useMemo<SelectedItem[]>(() => {
     const roles: SelectedItem[] = selectedRoles
@@ -182,9 +170,6 @@ export default function RoleSelection() {
 
   const totalSelected = selectedItems.length;
 
-  // =======================================================
-  // PERFIS PESSOAIS
-  // =======================================================
 
   function toggleRole(
     role: CollaborationRole,
@@ -202,9 +187,6 @@ export default function RoleSelection() {
     setErrorMessage("");
   }
 
-  // =======================================================
-  // REPRESENTAÇÕES
-  // =======================================================
 
   function toggleRepresentation(
     representation: OnboardingRepresentation,
@@ -222,9 +204,6 @@ export default function RoleSelection() {
     setErrorMessage("");
   }
 
-  // =======================================================
-  // REMOVER
-  // =======================================================
 
   function removeSelectedItem(
     selectedItem: SelectedItem,
@@ -249,9 +228,6 @@ export default function RoleSelection() {
     setErrorMessage("");
   }
 
-  // =======================================================
-  // LIMPAR
-  // =======================================================
 
   function clearSelection() {
     setSelectedRoles([]);
@@ -259,10 +235,8 @@ export default function RoleSelection() {
     setErrorMessage("");
   }
 
-  // =======================================================
-  // CONFIRMAR
-  // =======================================================
 
+  // Salva as opções de participação selecionadas.
   async function handleConfirm() {
     if (totalSelected === 0) {
       setErrorMessage(
@@ -284,13 +258,13 @@ export default function RoleSelection() {
         representations: selectedRepresentations,
       });
 
-      router.push(
-        `/completeprofiles/CompleteProfiles?roles=${encodeURIComponent(
-          selectedRoles.join(","),
-        )}&representations=${encodeURIComponent(
-          selectedRepresentations.join(","),
-        )}` as any,
-      );
+      router.push({
+        pathname: "/completeprofiles/CompleteProfiles",
+        params: {
+          roles: selectedRoles.join(","),
+          representations: selectedRepresentations.join(","),
+        },
+      });
       void restore();
     } catch (error) {
       console.error(
@@ -306,9 +280,6 @@ export default function RoleSelection() {
     }
   }
 
-  // =======================================================
-  // LOGOUT
-  // =======================================================
 
   async function handleLogout() {
     await signOut();
@@ -316,573 +287,529 @@ export default function RoleSelection() {
   }
 
 
-
-  // =======================================================
-  // RENDER
-  // =======================================================
-
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: Colors.pageBackground }}>
-    <ScrollView
-      style={styles.page}
-      contentContainerStyle={
-        styles.pageContent
-      }
-      showsVerticalScrollIndicator={false}
-    >
-      {/* =================================================
-          TOPO
-      ================================================= */}
+    <SafeAreaView edges={["top"]} style={styles.page}>
+      <ScrollView
+        style={styles.page}
+        contentContainerStyle={
+          styles.pageContent
+        }
+        showsVerticalScrollIndicator={false}
+      >
 
-      <View style={styles.topbar}>
-        <Text style={styles.logo}>
-          CONG
-        </Text>
+        <View style={styles.topbar}>
+          <Text style={styles.logo}>
+            CONG
+          </Text>
 
-        <Pressable
-          style={({ pressed }) => [
-            styles.logoutButton,
-            pressed &&
-            styles.logoutButtonPressed,
-          ]}
-          onPress={handleLogout}
-          disabled={isSaving}
-          accessibilityRole="button"
-          accessibilityLabel="Sair"
-        >
-          <MaterialIcons
-            name="logout"
-            size={18}
-            color={Colors.navy}
-          />
-        </Pressable>
-      </View>
-
-      <View style={styles.content}>
-        {/* =================================================
-            HERO
-        ================================================= */}
-
-        <View style={styles.hero}>
-          <View style={styles.stepBadge}>
-            <Text style={styles.stepBadgeText}>
-              2 de 2
-            </Text>
-          </View>
-
-          <View style={styles.eyebrow}>
+          <Pressable
+            style={({ pressed }) => [
+              styles.logoutButton,
+              pressed &&
+              styles.logoutButtonPressed,
+            ]}
+            onPress={handleLogout}
+            disabled={isSaving}
+            accessibilityRole="button"
+            accessibilityLabel="Sair"
+          >
             <MaterialIcons
-              name="auto-awesome"
-              size={14}
-              color={Colors.primaryDark}
+              name="logout"
+              size={18}
+              color={Colors.navy}
             />
+          </Pressable>
+        </View>
 
-            <Text style={styles.eyebrowText}>
-              SEU LUGAR NO BANDO
-            </Text>
-          </View>
+        <View style={styles.content}>
 
-          <Text style={styles.heroTitle}>
-            Como você quer participar da{" "}
-            <Text style={styles.congTitle}>
-              CONG?
-            </Text>
-          </Text>
+          <View style={styles.hero}>
+            <View style={styles.stepBadge}>
+              <Text style={styles.stepBadgeText}>
+                2 de 2
+              </Text>
+            </View>
 
-          <View
-            style={styles.congUnderline}
-          />
-
-          <Text style={styles.heroText}>
-            Você pode fazer parte do bando de
-            mais de uma forma. Escolha perfis
-            pessoais, represente uma instituição
-            ou combine os dois.
-          </Text>
-
-          {/* ===============================================
-              AVISO
-          =============================================== */}
-
-          <View style={styles.notice}>
-            <View style={styles.noticeIcon}>
+            <View style={styles.eyebrow}>
               <MaterialIcons
-                name="info-outline"
-                size={17}
+                name="auto-awesome"
+                size={14}
                 color={Colors.primaryDark}
               />
-            </View>
 
-            <Text style={styles.noticeText}>
-              <Text
-                style={styles.noticeStrong}
-              >
-                Você poderá adicionar outras
-                formas depois.{" "}
+              <Text style={styles.eyebrowText}>
+                SEU LUGAR NO BANDO
               </Text>
-              Para continuar agora, escolha pelo
-              menos uma.
-            </Text>
-          </View>
-        </View>
-
-        {/* =================================================
-            OPÇÕES
-        ================================================= */}
-
-        <View style={styles.optionsCard}>
-          {/* ===============================================
-              COMO PESSOA
-          =============================================== */}
-
-          <View style={styles.optionGroup}>
-            <Text style={styles.groupTitle}>
-              COMO PESSOA
-            </Text>
-
-            <View style={styles.optionGrid}>
-              {ROLE_DEFINITIONS.map(
-                (role) => {
-                  const selected =
-                    selectedRoles.includes(
-                      role.id,
-                    );
-
-                  return (
-                    <Pressable
-                      key={role.id}
-                      style={({ pressed }) => [
-                        styles.optionCard,
-
-                        selected &&
-                        styles.optionCardSelected,
-
-                        pressed &&
-                        styles.optionCardPressed,
-                      ]}
-                      onPress={() =>
-                        toggleRole(role.id)
-                      }
-                      accessibilityRole="button"
-                      accessibilityState={{
-                        selected,
-                      }}
-                    >
-                      <View
-                        style={styles.optionIcon}
-                      >
-                        <MaterialIcons
-                          name={role.icon as any}
-                          size={20}
-                          color={
-                            Colors.primaryDark
-                          }
-                        />
-                      </View>
-
-                      <View
-                        style={styles.optionCopy}
-                      >
-                        <Text
-                          style={
-                            styles.optionTitle
-                          }
-                        >
-                          {role.label}
-                        </Text>
-
-                        <Text
-                          style={
-                            styles.optionDescription
-                          }
-                        >
-                          {role.description}
-                        </Text>
-                      </View>
-
-                      <View
-                        style={[
-                          styles.checkCircle,
-
-                          selected &&
-                          styles.checkCircleSelected,
-                        ]}
-                      >
-                        {selected && (
-                          <MaterialIcons
-                            name="check"
-                            size={14}
-                            color={Colors.white}
-                          />
-                        )}
-                      </View>
-                    </Pressable>
-                  );
-                },
-              )}
             </View>
-          </View>
 
-          {/* ===============================================
-              INSTITUIÇÕES
-          =============================================== */}
-
-          <View
-            style={[
-              styles.optionGroup,
-              styles.institutionGroup,
-            ]}
-          >
-            <Text style={styles.groupTitle}>
-              REPRESENTANDO UMA INSTITUIÇÃO
+            <Text style={styles.heroTitle}>
+              Como você quer participar da{" "}
+              <Text style={styles.congTitle}>
+                CONG?
+              </Text>
             </Text>
 
-            <View style={styles.optionGrid}>
-              {REPRESENTATION_DEFINITIONS.map(
-                (representation) => {
-                  const selected =
-                    selectedRepresentations.includes(
-                      representation.id,
-                    );
-
-                  return (
-                    <Pressable
-                      key={representation.id}
-                      style={({ pressed }) => [
-                        styles.optionCard,
-
-                        selected &&
-                        styles.optionCardSelected,
-
-                        pressed &&
-                        styles.optionCardPressed,
-                      ]}
-                      onPress={() =>
-                        toggleRepresentation(
-                          representation.id,
-                        )
-                      }
-                      accessibilityRole="button"
-                      accessibilityState={{
-                        selected,
-                      }}
-                    >
-                      <View
-                        style={styles.optionIcon}
-                      >
-                        <MaterialIcons
-                          name={
-                            representation.icon as any
-                          }
-                          size={20}
-                          color={
-                            Colors.primaryDark
-                          }
-                        />
-                      </View>
-
-                      <View
-                        style={styles.optionCopy}
-                      >
-                        <Text
-                          style={
-                            styles.optionTitle
-                          }
-                        >
-                          {representation.label}
-                        </Text>
-
-                        <Text
-                          style={
-                            styles.optionDescription
-                          }
-                        >
-                          {
-                            representation.description
-                          }
-                        </Text>
-                      </View>
-
-                      <View
-                        style={[
-                          styles.checkCircle,
-
-                          selected &&
-                          styles.checkCircleSelected,
-                        ]}
-                      >
-                        {selected && (
-                          <MaterialIcons
-                            name="check"
-                            size={14}
-                            color={Colors.white}
-                          />
-                        )}
-                      </View>
-                    </Pressable>
-                  );
-                },
-              )}
-            </View>
-          </View>
-        </View>
-
-        {/* =================================================
-            SUA PARTICIPAÇÃO
-        ================================================= */}
-
-        <View style={styles.selectionCard}>
-          <View style={styles.selectionHeading}>
             <View
-              style={
-                styles.selectionHeadingContent
-              }
-            >
-              <Text
-                style={styles.selectionEyebrow}
-              >
-                SUA PARTICIPAÇÃO
-              </Text>
+              style={styles.congUnderline}
+            />
 
-              <Text
-                style={styles.selectionTitle}
-              >
-                {totalSelected === 0
-                  ? "Nenhuma escolha ainda"
-                  : `${totalSelected} ${totalSelected === 1
-                    ? "escolha selecionada"
-                    : "escolhas selecionadas"
-                  }`}
-              </Text>
-            </View>
+            <Text style={styles.heroText}>
+              Você pode fazer parte do bando de
+              mais de uma forma. Escolha perfis
+              pessoais, represente uma instituição
+              ou combine os dois.
+            </Text>
 
-            {totalSelected > 0 && (
-              <Pressable
-                style={({ pressed }) => [
-                  styles.clearButton,
 
-                  pressed &&
-                  styles.clearButtonPressed,
-                ]}
-                onPress={clearSelection}
-              >
+            <View style={styles.notice}>
+              <View style={styles.noticeIcon}>
                 <MaterialIcons
-                  name="refresh"
-                  size={15}
-                  color={Colors.slate500}
-                />
-
-                <Text
-                  style={styles.clearButtonText}
-                >
-                  Limpar
-                </Text>
-              </Pressable>
-            )}
-          </View>
-
-          {/* ===============================================
-              NENHUMA SELEÇÃO
-          =============================================== */}
-
-          {totalSelected === 0 ? (
-            <View style={styles.emptySelection}>
-              <View style={styles.emptyIcon}>
-                <MaterialIcons
-                  name="touch-app"
-                  size={22}
+                  name="info-outline"
+                  size={17}
                   color={Colors.primaryDark}
                 />
               </View>
 
-              <Text
-                style={styles.emptySelectionTitle}
-              >
-                Escolha seu lugar no bando
-              </Text>
-
-              <Text
-                style={styles.emptySelectionText}
-              >
-                Toque em uma das opções para
-                adicioná-la à sua participação.
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.selectedList}>
-              {selectedItems.map(
-                (selectedItem, index) => (
-                  <View
-                    key={`${selectedItem.type}-${selectedItem.item.id}`}
-                    style={styles.selectedItem}
-                  >
-                    <View
-                      style={styles.selectedOrder}
-                    >
-                      <Text
-                        style={
-                          styles.selectedOrderText
-                        }
-                      >
-                        {index + 1}
-                      </Text>
-                    </View>
-
-                    <MaterialIcons
-                      name={
-                        selectedItem.item
-                          .icon as any
-                      }
-                      size={17}
-                      color={Colors.primaryDark}
-                    />
-
-                    <Text
-                      style={
-                        styles.selectedItemTitle
-                      }
-                      numberOfLines={1}
-                    >
-                      {
-                        selectedItem.item
-                          .shortLabel
-                      }
-                    </Text>
-
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.removeButton,
-
-                        pressed &&
-                        styles.removeButtonPressed,
-                      ]}
-                      onPress={() =>
-                        removeSelectedItem(
-                          selectedItem,
-                        )
-                      }
-                      accessibilityLabel={`Remover ${selectedItem.item.shortLabel}`}
-                    >
-                      <MaterialIcons
-                        name="close"
-                        size={17}
-                        color={Colors.slate500}
-                      />
-                    </Pressable>
-                  </View>
-                ),
-              )}
-            </View>
-          )}
-
-          {/* ===============================================
-              MASCOTE
-          =============================================== */}
-
-          <View style={styles.mascotNote}>
-            <Image
-              source={require(
-                "../../../assets/images/HappyCong.png"
-              )}
-              style={styles.mascot}
-              resizeMode="contain"
-            />
-
-            <View style={styles.mascotCopy}>
-              <Text
-                style={styles.mascotTitle}
-              >
-                Seu bando pode crescer com
-                você.
-              </Text>
-
-              <Text style={styles.mascotText}>
-                Novos perfis poderão ser
-                adicionados mais tarde.
+              <Text style={styles.noticeText}>
+                <Text
+                  style={styles.noticeStrong}
+                >
+                  Você poderá adicionar outras
+                  formas depois.{" "}
+                </Text>
+                Para continuar agora, escolha pelo
+                menos uma.
               </Text>
             </View>
           </View>
 
-          {/* ===============================================
-              ERRO
-          =============================================== */}
 
-          {errorMessage ? (
-            <View style={styles.error}>
-              <MaterialIcons
-                name="error-outline"
-                size={17}
-                color={Colors.dangerDark}
-              />
+          <View style={styles.optionsCard}>
 
-              <Text style={styles.errorText}>
-                {errorMessage}
+            <View style={styles.optionGroup}>
+              <Text style={styles.groupTitle}>
+                COMO PESSOA
               </Text>
+
+              <View style={styles.optionGrid}>
+                {ROLE_DEFINITIONS.map(
+                  (role) => {
+                    const selected =
+                      selectedRoles.includes(
+                        role.id,
+                      );
+
+                    return (
+                      <Pressable
+                        key={role.id}
+                        style={({ pressed }) => [
+                          styles.optionCard,
+
+                          selected &&
+                          styles.optionCardSelected,
+
+                          pressed &&
+                          styles.optionCardPressed,
+                        ]}
+                        onPress={() =>
+                          toggleRole(role.id)
+                        }
+                        accessibilityRole="button"
+                        accessibilityState={{
+                          selected,
+                        }}
+                      >
+                        <View
+                          style={styles.optionIcon}
+                        >
+                          <MaterialIcons
+                            name={role.icon}
+                            size={20}
+                            color={
+                              Colors.primaryDark
+                            }
+                          />
+                        </View>
+
+                        <View
+                          style={styles.optionCopy}
+                        >
+                          <Text
+                            style={
+                              styles.optionTitle
+                            }
+                          >
+                            {role.label}
+                          </Text>
+
+                          <Text
+                            style={
+                              styles.optionDescription
+                            }
+                          >
+                            {role.description}
+                          </Text>
+                        </View>
+
+                        <View
+                          style={[
+                            styles.checkCircle,
+
+                            selected &&
+                            styles.checkCircleSelected,
+                          ]}
+                        >
+                          {selected && (
+                            <MaterialIcons
+                              name="check"
+                              size={14}
+                              color={Colors.white}
+                            />
+                          )}
+                        </View>
+                      </Pressable>
+                    );
+                  },
+                )}
+              </View>
             </View>
-          ) : null}
 
-          {/* ===============================================
-              CONTINUAR
-          =============================================== */}
 
-          <Pressable
-            style={({ pressed }) => [
-              styles.confirmButton,
+            <View
+              style={[
+                styles.optionGroup,
+                styles.institutionGroup,
+              ]}
+            >
+              <Text style={styles.groupTitle}>
+                REPRESENTANDO UMA INSTITUIÇÃO
+              </Text>
 
-              pressed &&
-              totalSelected > 0 &&
-              styles.confirmButtonPressed,
+              <View style={styles.optionGrid}>
+                {REPRESENTATION_DEFINITIONS.map(
+                  (representation) => {
+                    const selected =
+                      selectedRepresentations.includes(
+                        representation.id,
+                      );
 
-              (totalSelected === 0 ||
-                isSaving) &&
-              styles.confirmButtonDisabled,
-            ]}
-            onPress={() =>
-              void handleConfirm()
-            }
-            disabled={
-              totalSelected === 0 || isSaving
-            }
-            accessibilityRole="button"
-          >
-            {isSaving ? (
-              <ActivityIndicator
-                size="small"
-                color={Colors.white}
-              />
-            ) : (
-              <>
+                    return (
+                      <Pressable
+                        key={representation.id}
+                        style={({ pressed }) => [
+                          styles.optionCard,
+
+                          selected &&
+                          styles.optionCardSelected,
+
+                          pressed &&
+                          styles.optionCardPressed,
+                        ]}
+                        onPress={() =>
+                          toggleRepresentation(
+                            representation.id,
+                          )
+                        }
+                        accessibilityRole="button"
+                        accessibilityState={{
+                          selected,
+                        }}
+                      >
+                        <View
+                          style={styles.optionIcon}
+                        >
+                          <MaterialIcons
+                            name={
+                              representation.icon
+                            }
+                            size={20}
+                            color={
+                              Colors.primaryDark
+                            }
+                          />
+                        </View>
+
+                        <View
+                          style={styles.optionCopy}
+                        >
+                          <Text
+                            style={
+                              styles.optionTitle
+                            }
+                          >
+                            {representation.label}
+                          </Text>
+
+                          <Text
+                            style={
+                              styles.optionDescription
+                            }
+                          >
+                            {
+                              representation.description
+                            }
+                          </Text>
+                        </View>
+
+                        <View
+                          style={[
+                            styles.checkCircle,
+
+                            selected &&
+                            styles.checkCircleSelected,
+                          ]}
+                        >
+                          {selected && (
+                            <MaterialIcons
+                              name="check"
+                              size={14}
+                              color={Colors.white}
+                            />
+                          )}
+                        </View>
+                      </Pressable>
+                    );
+                  },
+                )}
+              </View>
+            </View>
+          </View>
+
+
+          <View style={styles.selectionCard}>
+            <View style={styles.selectionHeading}>
+              <View
+                style={
+                  styles.selectionHeadingContent
+                }
+              >
                 <Text
-                  style={
-                    styles.confirmButtonText
-                  }
+                  style={styles.selectionEyebrow}
                 >
-                  Continuar
+                  SUA PARTICIPAÇÃO
                 </Text>
 
+                <Text
+                  style={styles.selectionTitle}
+                >
+                  {totalSelected === 0
+                    ? "Nenhuma escolha ainda"
+                    : `${totalSelected} ${totalSelected === 1
+                      ? "escolha selecionada"
+                      : "escolhas selecionadas"
+                    }`}
+                </Text>
+              </View>
+
+              {totalSelected > 0 && (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.clearButton,
+
+                    pressed &&
+                    styles.clearButtonPressed,
+                  ]}
+                  onPress={clearSelection}
+                >
+                  <MaterialIcons
+                    name="refresh"
+                    size={15}
+                    color={Colors.slate500}
+                  />
+
+                  <Text
+                    style={styles.clearButtonText}
+                  >
+                    Limpar
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+
+
+            {totalSelected === 0 ? (
+              <View style={styles.emptySelection}>
+                <View style={styles.emptyIcon}>
+                  <MaterialIcons
+                    name="touch-app"
+                    size={22}
+                    color={Colors.primaryDark}
+                  />
+                </View>
+
+                <Text
+                  style={styles.emptySelectionTitle}
+                >
+                  Escolha seu lugar no bando
+                </Text>
+
+                <Text
+                  style={styles.emptySelectionText}
+                >
+                  Toque em uma das opções para
+                  adicioná-la à sua participação.
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.selectedList}>
+                {selectedItems.map(
+                  (selectedItem, index) => (
+                    <View
+                      key={`${selectedItem.type}-${selectedItem.item.id}`}
+                      style={styles.selectedItem}
+                    >
+                      <View
+                        style={styles.selectedOrder}
+                      >
+                        <Text
+                          style={
+                            styles.selectedOrderText
+                          }
+                        >
+                          {index + 1}
+                        </Text>
+                      </View>
+
+                      <MaterialIcons
+                        name={
+                          selectedItem.item
+                            .icon
+                        }
+                        size={17}
+                        color={Colors.primaryDark}
+                      />
+
+                      <Text
+                        style={
+                          styles.selectedItemTitle
+                        }
+                        numberOfLines={1}
+                      >
+                        {
+                          selectedItem.item
+                            .shortLabel
+                        }
+                      </Text>
+
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.removeButton,
+
+                          pressed &&
+                          styles.removeButtonPressed,
+                        ]}
+                        onPress={() =>
+                          removeSelectedItem(
+                            selectedItem,
+                          )
+                        }
+                        accessibilityLabel={`Remover ${selectedItem.item.shortLabel}`}
+                      >
+                        <MaterialIcons
+                          name="close"
+                          size={17}
+                          color={Colors.slate500}
+                        />
+                      </Pressable>
+                    </View>
+                  ),
+                )}
+              </View>
+            )}
+
+
+            <View style={styles.mascotNote}>
+              <Image
+                source={require(
+                  "../../../assets/images/HappyCong.png"
+                )}
+                style={styles.mascot}
+                resizeMode="contain"
+              />
+
+              <View style={styles.mascotCopy}>
+                <Text
+                  style={styles.mascotTitle}
+                >
+                  Seu bando pode crescer com
+                  você.
+                </Text>
+
+                <Text style={styles.mascotText}>
+                  Novos perfis poderão ser
+                  adicionados mais tarde.
+                </Text>
+              </View>
+            </View>
+
+
+            {errorMessage ? (
+              <View style={styles.error}>
                 <MaterialIcons
-                  name="arrow-forward"
-                  size={18}
+                  name="error-outline"
+                  size={17}
+                  color={Colors.dangerDark}
+                />
+
+                <Text style={styles.errorText}>
+                  {errorMessage}
+                </Text>
+              </View>
+            ) : null}
+
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.confirmButton,
+
+                pressed &&
+                totalSelected > 0 &&
+                styles.confirmButtonPressed,
+
+                (totalSelected === 0 ||
+                  isSaving) &&
+                styles.confirmButtonDisabled,
+              ]}
+              onPress={() =>
+                void handleConfirm()
+              }
+              disabled={
+                totalSelected === 0 || isSaving
+              }
+              accessibilityRole="button"
+            >
+              {isSaving ? (
+                <ActivityIndicator
+                  size="small"
                   color={Colors.white}
                 />
-              </>
-            )}
-          </Pressable>
+              ) : (
+                <>
+                  <Text
+                    style={
+                      styles.confirmButtonText
+                    }
+                  >
+                    Continuar
+                  </Text>
+
+                  <MaterialIcons
+                    name="arrow-forward"
+                    size={18}
+                    color={Colors.white}
+                  />
+                </>
+              )}
+            </Pressable>
+          </View>
         </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
-// =========================================================
-// ESTILOS
-// =========================================================
 
 const styles = StyleSheet.create({
-  // =========================================================
-  // PÁGINA
-  // =========================================================
 
   page: {
     flex: 1,
@@ -894,9 +821,6 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
 
-  // =========================================================
-  // TOPO
-  // =========================================================
 
   topbar: {
     minHeight: 62,
@@ -937,9 +861,6 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
 
-  // =========================================================
-  // CONTEÚDO
-  // =========================================================
 
   content: {
     width: "100%",
@@ -948,9 +869,6 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
 
-  // =========================================================
-  // HERO
-  // =========================================================
 
   hero: {
     alignItems: "center",
@@ -1056,9 +974,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 
-  // =========================================================
-  // AVISO
-  // =========================================================
 
   notice: {
     width: "100%",
@@ -1112,9 +1027,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodyBold,
   },
 
-  // =========================================================
-  // CARD DE OPÇÕES
-  // =========================================================
 
   optionsCard: {
     padding: 13,
@@ -1163,9 +1075,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
 
-  // =========================================================
-  // OPÇÃO
-  // =========================================================
 
   optionCard: {
     width: "100%",
@@ -1235,9 +1144,6 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
 
-  // =========================================================
-  // CHECK
-  // =========================================================
 
   checkCircle: {
     width: 21,
@@ -1259,9 +1165,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
 
-  // =========================================================
-  // CARD SUA PARTICIPAÇÃO
-  // =========================================================
 
   selectionCard: {
     marginTop: 12,
@@ -1316,9 +1219,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
 
-  // =========================================================
-  // LIMPAR
-  // =========================================================
 
   clearButton: {
     flexDirection: "row",
@@ -1340,9 +1240,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
 
-  // =========================================================
-  // SELEÇÃO VAZIA
-  // =========================================================
 
   emptySelection: {
     minHeight: 110,
@@ -1391,9 +1288,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 
-  // =========================================================
-  // SELECIONADOS
-  // =========================================================
 
   selectedList: {
     marginTop: 15,
@@ -1463,9 +1357,6 @@ const styles = StyleSheet.create({
     opacity: 0.55,
   },
 
-  // =========================================================
-  // MASCOTE
-  // =========================================================
 
   mascotNote: {
     position: "relative",
@@ -1524,9 +1415,6 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
 
-  // =========================================================
-  // ERRO
-  // =========================================================
 
   error: {
     marginTop: 12,
@@ -1558,9 +1446,6 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
 
-  // =========================================================
-  // BOTÃO
-  // =========================================================
 
   confirmButton: {
     width: "100%",

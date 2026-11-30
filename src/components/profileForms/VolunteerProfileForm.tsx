@@ -10,7 +10,7 @@ import {
   BRAZIL_STATES,
   getCitiesByState,
 } from "@/utils/brazil";
-import { MaterialIcons } from "@react-native-vector-icons/material-icons";
+import MaterialIcons from "@/components/ui/CongIcon";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -29,9 +29,6 @@ import SelectionModal from "./shared/SelectionModal";
 import StateSelectModal from "./shared/StateSelectModal";
 import CitySelectModal from "./shared/CitySelectModal";
 
-// =========================================================
-// TIPOS
-// =========================================================
 
 export type VolunteerOpportunityPreference =
   | "recurring"
@@ -85,9 +82,6 @@ interface VolunteerProfileFormProps
   ) => void | Promise<void>;
 }
 
-// =========================================================
-// OPÇÕES
-// =========================================================
 
 const FREQUENCY_LABELS: Record<
   VolunteerFrequency,
@@ -143,9 +137,6 @@ const RADIUS_OPTIONS = [
   },
 ] as const;
 
-// =========================================================
-// DISPONIBILIDADE
-// =========================================================
 
 function availabilityText(
   details: AvailabilityDetails,
@@ -209,9 +200,6 @@ function availabilityPieces(
   };
 }
 
-// =========================================================
-// CHIPS
-// =========================================================
 
 interface SelectedItemsProps {
   values: string[];
@@ -257,9 +245,6 @@ function SelectedItems({
   );
 }
 
-// =========================================================
-// SELETOR SIMPLES
-// =========================================================
 
 interface SimpleOption {
   value: string;
@@ -379,10 +364,8 @@ function SimpleSelectModal({
   );
 }
 
-// =========================================================
-// COMPONENTE
-// =========================================================
 
+// Interesses e disponibilidade para voluntariado.
 export default function VolunteerProfileForm(
   props: VolunteerProfileFormProps,
 ) {
@@ -433,9 +416,6 @@ export default function VolunteerProfileForm(
   const [error, setError] =
     useState("");
 
-  // =======================================================
-  // VALORES PADRÃO
-  // =======================================================
 
   const location =
     props.location ?? {
@@ -455,9 +435,6 @@ export default function VolunteerProfileForm(
   const availabilitySummary =
     availabilityPieces(details);
 
-  // =======================================================
-  // UPDATE
-  // =======================================================
 
   function update(
     patch: Partial<VolunteerProfileFormData>,
@@ -488,9 +465,6 @@ export default function VolunteerProfileForm(
     });
   }
 
-  // =======================================================
-  // DISPONIBILIDADE
-  // =======================================================
 
   function setAvailability(
     nextDetails: AvailabilityDetails,
@@ -505,10 +479,8 @@ export default function VolunteerProfileForm(
     setError("");
   }
 
-  // =======================================================
-  // CIDADES
-  // =======================================================
 
+  // Busca cidades do estado selecionado.
   async function loadCities(
     state: string,
   ) {
@@ -556,10 +528,8 @@ export default function VolunteerProfileForm(
     }
   }
 
-  // =======================================================
-  // SUBMIT
-  // =======================================================
 
+  // Salva as preferências de voluntariado.
   async function submit() {
     const selectedMainCauses =
       props.causes.filter(
@@ -652,9 +622,6 @@ export default function VolunteerProfileForm(
     });
   }
 
-  // =======================================================
-  // LABELS DOS SELECTS
-  // =======================================================
 
   const selectedState =
     BRAZIL_STATES.find(
@@ -669,16 +636,10 @@ export default function VolunteerProfileForm(
         (location.radiusKm ?? 10),
     )?.label ?? "Até 10 km";
 
-  // =======================================================
-  // RENDER
-  // =======================================================
 
   return (
     <>
       <View style={styles.form}>
-        {/* ===============================================
-            HEADER
-        =============================================== */}
 
         <View style={styles.header}>
           <Text style={styles.eyebrow}>
@@ -698,9 +659,6 @@ export default function VolunteerProfileForm(
           </Text>
         </View>
 
-        {/* ===============================================
-            CAUSAS
-        =============================================== */}
 
         <View style={styles.section}>
           <Text
@@ -763,9 +721,6 @@ export default function VolunteerProfileForm(
           </Pressable>
         </View>
 
-        {/* ===============================================
-            ATIVIDADES
-        =============================================== */}
 
         <View style={styles.section}>
           <Text
@@ -815,9 +770,6 @@ export default function VolunteerProfileForm(
           </Pressable>
         </View>
 
-        {/* ===============================================
-            LOCALIZAÇÃO
-        =============================================== */}
 
         <View style={styles.section}>
           <Text
@@ -832,7 +784,6 @@ export default function VolunteerProfileForm(
           <View
             style={styles.locationGrid}
           >
-            {/* UF */}
 
             <View
               style={styles.inlineField}
@@ -872,7 +823,6 @@ export default function VolunteerProfileForm(
               </Pressable>
             </View>
 
-            {/* CIDADE */}
 
             <View
               style={styles.inlineField}
@@ -940,7 +890,6 @@ export default function VolunteerProfileForm(
               </Pressable>
             </View>
 
-            {/* DISTÂNCIA */}
 
             <View
               style={styles.inlineField}
@@ -1001,7 +950,6 @@ export default function VolunteerProfileForm(
             </Pressable>
           ) : null}
 
-          {/* REMOTO */}
 
           <Pressable
             style={styles.checkboxLine}
@@ -1048,9 +996,6 @@ export default function VolunteerProfileForm(
           </Pressable>
         </View>
 
-        {/* ===============================================
-            TIPO DE OPORTUNIDADE
-        =============================================== */}
 
         <View style={styles.section}>
           <Text
@@ -1116,9 +1061,6 @@ export default function VolunteerProfileForm(
           </View>
         </View>
 
-        {/* ===============================================
-            DISPONIBILIDADE
-        =============================================== */}
 
         <View style={styles.section}>
           <Text
@@ -1332,9 +1274,6 @@ export default function VolunteerProfileForm(
           )}
         </View>
 
-        {/* ===============================================
-            REPRESENTAR INICIATIVA
-        =============================================== */}
 
         {props.onOpenParticipationChoices ? (
           <Pressable
@@ -1354,9 +1293,6 @@ export default function VolunteerProfileForm(
           </Pressable>
         ) : null}
 
-        {/* ===============================================
-            ERRO
-        =============================================== */}
 
         {error ? (
           <View style={styles.errorBox}>
@@ -1372,9 +1308,6 @@ export default function VolunteerProfileForm(
           </View>
         ) : null}
 
-        {/* ===============================================
-            SUBMIT
-        =============================================== */}
 
         <View style={styles.footer}>
           <Pressable
@@ -1414,9 +1347,6 @@ export default function VolunteerProfileForm(
         </View>
       </View>
 
-      {/* =================================================
-          MODAL DE CAUSAS
-      ================================================= */}
 
       <CauseSelectionModal
         open={causeModalOpen}
@@ -1436,9 +1366,6 @@ export default function VolunteerProfileForm(
         }
       />
 
-      {/* =================================================
-          MODAL DE ATIVIDADES
-      ================================================= */}
 
       <SelectionModal
         open={activityModalOpen}
@@ -1462,9 +1389,6 @@ export default function VolunteerProfileForm(
         }
       />
 
-      {/* =================================================
-          DISPONIBILIDADE
-      ================================================= */}
 
       <AvailabilityModal
         open={availabilityModalOpen}
@@ -1477,9 +1401,6 @@ export default function VolunteerProfileForm(
         }
       />
 
-      {/* =================================================
-          UF
-      ================================================= */}
 
       <StateSelectModal
         open={stateModalOpen}
@@ -1488,9 +1409,6 @@ export default function VolunteerProfileForm(
         onClose={() => setStateModalOpen(false)}
       />
 
-      {/* =================================================
-          CIDADE
-      ================================================= */}
 
       <CitySelectModal
         open={cityModalOpen}
@@ -1511,9 +1429,6 @@ export default function VolunteerProfileForm(
         }
       />
 
-      {/* =================================================
-          DISTÂNCIA
-      ================================================= */}
 
       <SimpleSelectModal
         open={radiusModalOpen}
@@ -1549,16 +1464,10 @@ const styles = StyleSheet.create({
     width: "100%",
     gap: 18,
   },
-
-  // =========================================================
-  // HEADER
-  // =========================================================
-
   header: {
     gap: 5,
     marginBottom: 4,
   },
-
   eyebrow: {
     color: Colors.primary,
     fontFamily: Fonts.bodyExtraBold,
@@ -1566,50 +1475,35 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 1,
   },
-
   title: {
     color: Colors.inkStrong,
     fontFamily: Fonts.bodyBold,
     fontSize: 25,
     lineHeight: 31,
   },
-
   description: {
     color: Colors.muted,
     fontFamily: Fonts.body,
     fontSize: 14,
     lineHeight: 21,
   },
-
-  // =========================================================
-  // SEÇÕES
-  // =========================================================
-
   section: {
     gap: 11,
   },
-
   sectionTitle: {
     color: Colors.ink,
     fontFamily: Fonts.bodyExtraBold,
     fontSize: 14,
     lineHeight: 19,
   },
-
   required: {
     color: Colors.dangerDark,
   },
-
-  // =========================================================
-  // CHIPS
-  // =========================================================
-
   selectedList: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 7,
   },
-
   chip: {
     minHeight: 32,
     paddingLeft: 10,
@@ -1622,14 +1516,12 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: Colors.primary50,
   },
-
   chipText: {
     flexShrink: 1,
     color: Colors.primaryDark,
     fontFamily: Fonts.bodySemiBold,
     fontSize: 12,
   },
-
   chipRemove: {
     width: 27,
     height: 27,
@@ -1637,11 +1529,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 999,
   },
-
-  // =========================================================
-  // BOTÃO ADICIONAR
-  // =========================================================
-
   addButton: {
     minHeight: 43,
     paddingHorizontal: 12,
@@ -1655,31 +1542,22 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: Colors.white,
   },
-
   addButtonText: {
     color: Colors.primaryDark,
     fontFamily: Fonts.bodyBold,
     fontSize: 13,
   },
-
-  // =========================================================
-  // LOCALIZAÇÃO
-  // =========================================================
-
   locationGrid: {
     gap: 12,
   },
-
   inlineField: {
     gap: 7,
   },
-
   fieldLabel: {
     color: Colors.ink,
     fontFamily: Fonts.bodyBold,
     fontSize: 12,
   },
-
   selectField: {
     width: "100%",
     minHeight: 46,
@@ -1693,29 +1571,24 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     backgroundColor: Colors.white,
   },
-
   selectFieldDisabled: {
     opacity: 0.5,
   },
-
   selectFieldText: {
     flex: 1,
     color: Colors.ink,
     fontFamily: Fonts.body,
     fontSize: 13,
   },
-
   placeholderText: {
     color: Colors.slate500,
   },
-
   textAction: {
     alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
   },
-
   textActionText: {
     flexShrink: 1,
     color: Colors.dangerDark,
@@ -1723,17 +1596,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
   },
-
-  // =========================================================
-  // CHECKBOX REMOTO
-  // =========================================================
-
   checkboxLine: {
     flexDirection: "row",
     alignItems: "center",
     gap: 9,
   },
-
   checkbox: {
     width: 21,
     height: 21,
@@ -1744,12 +1611,10 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     backgroundColor: Colors.white,
   },
-
   checkboxSelected: {
     borderColor: Colors.primary,
     backgroundColor: Colors.primary,
   },
-
   checkboxLineText: {
     flex: 1,
     color: Colors.ink,
@@ -1757,15 +1622,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
-
-  // =========================================================
-  // TIPO DE OPORTUNIDADE
-  // =========================================================
-
   choiceCards: {
     gap: 8,
   },
-
   choiceCard: {
     minHeight: 70,
     paddingHorizontal: 13,
@@ -1777,33 +1636,24 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: Colors.white,
   },
-
   choiceCardSelected: {
     borderColor: Colors.primary,
     backgroundColor: Colors.primary50,
   },
-
   choiceCardTitle: {
     color: Colors.ink,
     fontFamily: Fonts.bodyBold,
     fontSize: 13,
   },
-
   choiceCardTitleSelected: {
     color: Colors.primaryDark,
   },
-
   choiceCardDescription: {
     color: Colors.muted,
     fontFamily: Fonts.body,
     fontSize: 12,
     lineHeight: 17,
   },
-
-  // =========================================================
-  // DISPONIBILIDADE
-  // =========================================================
-
   availabilityCard: {
     overflow: "hidden",
     borderWidth: 1,
@@ -1811,7 +1661,6 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     backgroundColor: Colors.white,
   },
-
   availabilityHeader: {
     padding: 13,
     flexDirection: "row",
@@ -1821,79 +1670,59 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.slate100,
   },
-
   availabilityHeaderCopy: {
     flex: 1,
     gap: 2,
   },
-
   availabilityTitle: {
     color: Colors.ink,
     fontFamily: Fonts.bodyBold,
     fontSize: 13,
   },
-
   availabilityDescription: {
     color: Colors.muted,
     fontFamily: Fonts.body,
     fontSize: 11,
     lineHeight: 16,
   },
-
   changeButtonText: {
     color: Colors.primary,
     fontFamily: Fonts.bodyBold,
     fontSize: 12,
   },
-
   availabilityMeta: {
     padding: 13,
     gap: 12,
   },
-
   summaryItem: {
     gap: 4,
   },
-
   summaryLabel: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
   },
-
   summaryLabelText: {
     color: Colors.slate500,
     fontFamily: Fonts.bodySemiBold,
     fontSize: 11,
   },
-
   summaryValue: {
     color: Colors.ink,
     fontFamily: Fonts.bodyBold,
     fontSize: 12,
     lineHeight: 17,
   },
-
-  // =========================================================
-  // LINK
-  // =========================================================
-
   inlineLink: {
     alignSelf: "flex-start",
     paddingVertical: 4,
   },
-
   inlineLinkText: {
     color: Colors.primary,
     fontFamily: Fonts.bodyBold,
     fontSize: 13,
     textDecorationLine: "underline",
   },
-
-  // =========================================================
-  // ERRO
-  // =========================================================
-
   errorBox: {
     paddingHorizontal: 11,
     paddingVertical: 10,
@@ -1902,7 +1731,6 @@ const styles = StyleSheet.create({
     gap: 7,
     borderRadius: 9,
   },
-
   errorText: {
     flex: 1,
     color: Colors.dangerDark,
@@ -1910,15 +1738,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
   },
-
-  // =========================================================
-  // FOOTER
-  // =========================================================
-
   footer: {
     paddingTop: 4,
   },
-
   submitButton: {
     width: "100%",
     minHeight: 48,
@@ -1930,28 +1752,20 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     backgroundColor: Colors.primary,
   },
-
   submitButtonDisabled: {
     opacity: 0.55,
   },
-
   submitButtonText: {
     color: Colors.white,
     fontFamily: Fonts.bodyExtraBold,
     fontSize: 14,
   },
-
-  // =========================================================
-  // MODAL SELECT
-  // =========================================================
-
   selectBackdrop: {
     flex: 1,
     justifyContent: "flex-end",
     backgroundColor:
       "rgba(9, 22, 38, 0.48)",
   },
-
   selectDialog: {
     width: "100%",
     maxHeight: "75%",
@@ -1960,7 +1774,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 22,
     backgroundColor: Colors.white,
   },
-
   selectHeader: {
     minHeight: 62,
     paddingHorizontal: 18,
@@ -1971,14 +1784,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.slate100,
   },
-
   selectTitle: {
     flex: 1,
     color: Colors.inkStrong,
     fontFamily: Fonts.bodyBold,
     fontSize: 17,
   },
-
   selectClose: {
     width: 36,
     height: 36,
@@ -1986,16 +1797,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 10,
   },
-
   selectList: {
     flexShrink: 1,
   },
-
   selectListContent: {
     padding: 12,
     gap: 6,
   },
-
   selectOption: {
     minHeight: 46,
     paddingHorizontal: 12,
@@ -2005,27 +1813,19 @@ const styles = StyleSheet.create({
     gap: 10,
     borderRadius: 10,
   },
-
   selectOptionSelected: {
     backgroundColor: Colors.primary50,
   },
-
   selectOptionText: {
     flex: 1,
     color: Colors.ink,
     fontFamily: Fonts.body,
     fontSize: 13,
   },
-
   selectOptionTextSelected: {
     color: Colors.primaryDark,
     fontFamily: Fonts.bodyBold,
   },
-
-  // =========================================================
-  // INTERAÇÃO
-  // =========================================================
-
   pressed: {
     opacity: 0.72,
   },

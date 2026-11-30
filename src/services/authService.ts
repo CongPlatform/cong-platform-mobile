@@ -1,12 +1,10 @@
+// Cadastro, login e encerramento da sessão.
 import { apiRequest } from "./api";
 import {
   clearSession,
   saveSession,
 } from "./sessionStorage";
 
-// ==================================================
-// TIPOS
-// ==================================================
 
 export interface LoginCredentials {
   email: string;
@@ -49,10 +47,9 @@ export interface LoginResult {
   expiresIn?: number;
 }
 
-// ==================================================
-// CADASTRO
-// ==================================================
 
+// Envia os dados para criar a conta.
+/** POST /api/auth/register. Recebe nome, e-mail e senha; retorna identificação da conta criada. Não salva sessão. */
 export async function register(
   credentials: RegisterCredentials,
 ): Promise<Pick<AuthUser, "id" | "name">> {
@@ -75,10 +72,9 @@ export async function register(
   return response.user;
 }
 
-// ==================================================
-// LOGIN
-// ==================================================
 
+// Salva os tokens recebidos após o login.
+/** POST /api/auth/login. Recebe e-mail e senha; retorna usuário e tokens. A opção lembrar controla a persistência local. */
 export async function login(
   credentials: LoginCredentials,
 ): Promise<LoginResult> {
@@ -111,10 +107,8 @@ export async function login(
   };
 }
 
-// ==================================================
-// USUÁRIO AUTENTICADO
-// ==================================================
 
+/** GET /api/auth/me. Usa o token da sessão e retorna o usuário autenticado. */
 export async function getCurrentUser(): Promise<AuthUser> {
   const response =
     await apiRequest<MeApiResponse>(
@@ -124,10 +118,9 @@ export async function getCurrentUser(): Promise<AuthUser> {
   return response.user;
 }
 
-// ==================================================
-// LOGOUT
-// ==================================================
 
+// Limpa a sessão ao sair.
+/** POST /api/auth/logout. Encerra a sessão no servidor e remove os tokens locais mesmo se a requisição falhar. */
 export async function logout(): Promise<void> {
   try {
     await apiRequest<void>("/api/auth/logout", {

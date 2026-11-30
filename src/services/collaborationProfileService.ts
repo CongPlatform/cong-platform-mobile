@@ -1,8 +1,6 @@
+// Operações dos perfis de colaboração.
 import { apiRequest } from "./api";
 
-// ==================================================
-// TIPOS
-// ==================================================
 
 export type CollaborationRole =
   | "developer"
@@ -26,9 +24,6 @@ export type VolunteerFrequency =
   | "weekly"
   | "flexible";
 
-// ==================================================
-// DESENVOLVEDOR
-// ==================================================
 
 export interface DeveloperProfileData {
   technologies: string[];
@@ -36,29 +31,18 @@ export interface DeveloperProfileData {
   portfolioUrl?: string;
 }
 
-// ==================================================
-// DESIGNER
-// ==================================================
 
 export interface DesignerProfileData {
   specialties: string[];
   tools: string[];
   portfolioUrl?: string;
 }
-
-// ==================================================
-// TRADUTOR / ACESSIBILIDADE
-// ==================================================
-
 export interface TranslatorProfileData {
   languages: string[];
   accessibilitySkills: string[];
   notes?: string;
 }
 
-// ==================================================
-// VOLUNTÁRIO
-// ==================================================
 
 export interface VolunteerLocation {
   city: string;
@@ -82,9 +66,6 @@ export interface VolunteerProfileData {
   opportunityPreference: VolunteerOpportunityPreference;
 }
 
-// ==================================================
-// PROFILE DATA
-// ==================================================
 
 export type CollaborationProfileData =
   | DeveloperProfileData
@@ -92,9 +73,6 @@ export type CollaborationProfileData =
   | TranslatorProfileData
   | VolunteerProfileData;
 
-// ==================================================
-// PERFIL RETORNADO PELO BACKEND
-// ==================================================
 
 export interface CollaborationProfile {
   id: string;
@@ -103,9 +81,6 @@ export interface CollaborationProfile {
   isActive: boolean;
 }
 
-// ==================================================
-// RESPOSTAS
-// ==================================================
 
 interface CollaborationProfilesResponse {
   profiles: CollaborationProfile[];
@@ -115,10 +90,8 @@ interface CollaborationProfileResponse {
   profile: CollaborationProfile;
 }
 
-// ==================================================
-// LISTAR PERFIS
-// ==================================================
 
+/** GET /api/account/me/collaboration-profiles. Retorna perfis de colaboração cadastrados. */
 export async function listCollaborationProfiles(): Promise<
   CollaborationProfile[]
 > {
@@ -133,10 +106,8 @@ export async function listCollaborationProfiles(): Promise<
   return response.profiles;
 }
 
-// ==================================================
-// CRIAR PERFIL
-// ==================================================
 
+/** POST /api/account/me/collaboration-profiles. Recebe os dados do perfil e retorna o perfil criado. */
 export async function createCollaborationProfile(
   role: CollaborationRole,
   profileData: CollaborationProfileData,
@@ -156,9 +127,6 @@ export async function createCollaborationProfile(
   return response.profile;
 }
 
-// ==================================================
-// ATUALIZAR PERFIL
-// ==================================================
 
 export async function updateCollaborationProfile(
   profileId: string,
@@ -178,9 +146,6 @@ export async function updateCollaborationProfile(
   return response.profile;
 }
 
-// ==================================================
-// ATIVAR PERFIL
-// ==================================================
 
 export async function activateCollaborationProfile(
   profileId: string,
@@ -199,9 +164,6 @@ export async function activateCollaborationProfile(
   return response.profile;
 }
 
-// ==================================================
-// EXCLUIR PERFIL
-// ==================================================
 
 export async function deleteCollaborationProfile(
   profileId: string,

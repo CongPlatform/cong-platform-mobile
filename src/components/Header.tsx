@@ -1,6 +1,6 @@
 import { Colors } from "@/constants/Colors";
 import { Fonts } from "@/constants/Fonts";
-import { MaterialIcons } from "@react-native-vector-icons/material-icons";
+import MaterialIcons from "@/components/ui/CongIcon";
 import { router } from "expo-router";
 import {
   Pressable,
@@ -13,8 +13,9 @@ interface HeaderProps {
   title: string;
 }
 
+// Cabeçalho compartilhado das telas.
 export function Header({ title }: HeaderProps) {
-  
+
   function handleLogout() {
     router.replace("/");
   }
@@ -48,45 +49,29 @@ export function Header({ title }: HeaderProps) {
 }
 
 const styles = StyleSheet.create({
-  // ==================================================
-  // CABEÇALHO
-  // ==================================================
-
   container: {
     height: 55,
-
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-
     backgroundColor: Colors.primary,
   },
-
   titleText: {
     width: "90%",
-
     color: Colors.white,
-
     fontFamily: Fonts.body,
     fontSize: Fonts.xl,
-
     textAlign: "center",
   },
-
   logoText: {
     width: "90%",
-
     color: Colors.white,
-
     fontFamily: Fonts.brand,
     fontSize: Fonts["2xl"],
-
     textAlign: "center",
   },
-
   logout: {
     width: "10%",
-
     alignItems: "center",
     justifyContent: "center",
   },

@@ -1,3 +1,4 @@
+// Persistência da sessão quando o aplicativo roda na web.
 const ACCESS_TOKEN_KEY = "cong_access_token";
 const REFRESH_TOKEN_KEY = "cong_refresh_token";
 const STORAGE_MODE_KEY = "cong_storage_mode";
@@ -29,6 +30,7 @@ function getSavedMode(): StorageMode {
     : "session";
 }
 
+// Salva a sessão no armazenamento do navegador.
 export async function saveSession(
   session: AuthSession,
   persist?: boolean,
@@ -76,6 +78,7 @@ export async function getSession(): Promise<AuthSession | null> {
   return { accessToken, refreshToken };
 }
 
+// Remove os dados locais da sessão.
 export async function clearSession(): Promise<void> {
   if (typeof window === "undefined") {
     return;

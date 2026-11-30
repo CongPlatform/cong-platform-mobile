@@ -1,3 +1,4 @@
+// Armazenamento seguro dos tokens no dispositivo.
 import * as SecureStore from "expo-secure-store";
 
 const ACCESS_TOKEN_KEY = "cong_access_token";
@@ -16,6 +17,7 @@ export interface AuthSession {
 let transientSession: AuthSession | null = null;
 let persistentSession = false;
 
+// Guarda os tokens da sessão no dispositivo.
 export async function saveSession(
   session: AuthSession,
   persist?: boolean,
@@ -84,6 +86,7 @@ export async function getSession(): Promise<AuthSession | null> {
   return transientSession;
 }
 
+// Apaga os dados locais da sessão.
 export async function clearSession(): Promise<void> {
   transientSession = null;
   persistentSession = false;

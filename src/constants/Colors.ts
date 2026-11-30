@@ -1,15 +1,10 @@
+// Paleta de cores compartilhada com as telas.
 export const Colors = {
-  // ==================================================
-  // CORES BÁSICAS
-  // ==================================================
 
   transparent: "transparent",
   white: "#ffffff",
   black: "#000000",
 
-  // ==================================================
-  // AZUL PRINCIPAL
-  // ==================================================
 
   primary50: "#edf4ff",
   primary100: "#dceaff",
@@ -34,9 +29,6 @@ export const Colors = {
   bluePale: "#f8fbff",
   blueBorder: "#aec8e7",
 
-  // ==================================================
-  // VERDE SECUNDÁRIO
-  // ==================================================
 
   secondary50: "#edf8f1",
   secondary100: "#dcefcf",
@@ -62,9 +54,6 @@ export const Colors = {
   greenPale: "#f2faea",
   greenBorder: "#b7dfaf",
 
-  // ==================================================
-  // AMARELO / DESTAQUE
-  // ==================================================
 
   accent50: "#fff8e6",
   accent100: "#fff2c5",
@@ -94,9 +83,6 @@ export const Colors = {
   yellowStrong: "#f0a500",
   yellowDark: "#a86f00",
 
-  // ==================================================
-  // AZUL-MARINHO
-  // ==================================================
 
   navy50: "#f3f8ff",
   navy100: "#e7eff5",
@@ -114,9 +100,6 @@ export const Colors = {
   navy: "#091c30",
   navyDark: "#051220",
 
-  // ==================================================
-  // CINZAS
-  // ==================================================
 
   gray50: "#fafafa",
   gray100: "#f5f5f5",
@@ -130,9 +113,6 @@ export const Colors = {
   gray900: "#171717",
   gray950: "#0a0a0a",
 
-  // ==================================================
-  // SLATE
-  // ==================================================
 
   slate50: "#f8fafc",
   slate100: "#f0f3f7",
@@ -145,9 +125,6 @@ export const Colors = {
   slate800: "#344054",
   slate900: "#111820",
 
-  // ==================================================
-  // ROXO
-  // ==================================================
 
   purple50: "#faf7ff",
   purple100: "#f1e9ff",
@@ -166,9 +143,6 @@ export const Colors = {
   purpleSoft: "#f1e9ff",
   purplePale: "#faf7ff",
 
-  // ==================================================
-  // VERMELHO / ERRO
-  // ==================================================
 
   red50: "#fff6f6",
   red100: "#fff1f2",
@@ -187,9 +161,6 @@ export const Colors = {
   dangerSoft: "#fff1f2",
   dangerPale: "#fff6f6",
 
-  // ==================================================
-  // TEAL
-  // ==================================================
 
   teal50: "#eefdf9",
   teal100: "#e3f7f3",
@@ -207,9 +178,6 @@ export const Colors = {
   tealDark: "#1d7a68",
   tealSoft: "#e3f7f3",
 
-  // ==================================================
-  // ROSA
-  // ==================================================
 
   pink50: "#fff7fa",
   pink100: "#ffe9f0",
@@ -221,9 +189,6 @@ export const Colors = {
   pink: "#cf4e78",
   pinkSoft: "#ffe9f0",
 
-  // ==================================================
-  // LARANJA
-  // ==================================================
 
   orange50: "#fff8f1",
   orange100: "#fff0e1",
@@ -234,9 +199,6 @@ export const Colors = {
   orange: "#c26417",
   orangeSoft: "#fff0e1",
 
-  // ==================================================
-  // CORES SEMÂNTICAS
-  // ==================================================
 
   success: "#4cbf85",
   successStrong: "#04523c",
@@ -254,9 +216,6 @@ export const Colors = {
   infoStrong: "#0d4a90",
   infoSoft: "#edf4ff",
 
-  // ==================================================
-  // SUPERFÍCIES
-  // ==================================================
 
   paper: "#fffef9",
   paperWarm: "#fffdf8",
@@ -265,15 +224,59 @@ export const Colors = {
   pageBackground: "#f3f1eb",
   pageBackgroundSoft: "#f8f6ef",
 
+  // Cores da área autenticada.
+  appCanvas: "#f5f7fa",
+  appSurface: "#ffffff",
+  appSurfaceSubtle: "#f8fafc",
+  appNavigationActive: "#315a9c",
+  appNavigationHover: "#f1f4f8",
+
+  // Tons usados nos cartões da comunidade.
+  communityPostDefaultAccent: "#526477",
+  communityPostDefaultSoft: "#f4f7fa",
+  communityPostDefaultBorder: "#dfe5ec",
+
+  communityPostRequestAccent: "#2f7558",
+  communityPostRequestSoft: "#edf7f2",
+  communityPostRequestBorder: "#d6e9df",
+
+  communityPostResearchAccent: "#6855a0",
+  communityPostResearchSoft: "#f3effb",
+  communityPostResearchBorder: "#e2daf4",
+
+  communityPostQuestionAccent: "#8a6624",
+  communityPostQuestionSoft: "#fbf5e7",
+  communityPostQuestionBorder: "#eee1bd",
+
+  communityPostUpdateAccent: "#2e6f91",
+  communityPostUpdateSoft: "#edf6fb",
+  communityPostUpdateBorder: "#d7e8f2",
+
+  communityPostResourceAccent: "#555f79",
+  communityPostResourceSoft: "#f1f2f8",
+  communityPostResourceBorder: "#dfe1eb",
+
+  communityPostAnnouncementAccent: "#a14e52",
+  communityPostAnnouncementSoft: "#fbefef",
+  communityPostAnnouncementBorder: "#efd5d7",
+
+  // Tons usados nos itens da rotina.
+  routineAgendaAccent: "#315a9c",
+  routineAgendaSoft: "#edf4ff",
+  routineAgendaBorder: "#c8daf5",
+  routineTaskAccent: "#526477",
+  routineTaskSoft: "#f4f7fa",
+  routineTaskBorder: "#dfe5ec",
+  routineActivityAccent: "#2f7558",
+  routineActivitySoft: "#edf7f2",
+  routineActivityBorder: "#d6e9df",
+
   surface: "#ffffff",
   surfaceSoft: "#fafafa",
   surfaceMuted: "#f5f7fa",
   surfaceElevated: "#fbfdff",
   surfaceDark: "#091c30",
 
-  // ==================================================
-  // TEXTOS
-  // ==================================================
 
   ink: "#17191d",
   inkStrong: "#111820",
@@ -285,9 +288,6 @@ export const Colors = {
   codeText: "#17263d",
   codeBackground: "#f3f8ff",
 
-  // ==================================================
-  // BORDAS
-  // ==================================================
 
   borderLight: "#f0f3f7",
   border: "#e5e9ef",
@@ -298,9 +298,6 @@ export const Colors = {
   focus: "#1366c4",
   selection: "#ffe39a",
 
-  // ==================================================
-  // CARTÕES
-  // ==================================================
 
   cardYellow: "#fff0ae",
   cardBlue: "#dcecff",
@@ -316,9 +313,6 @@ export const Colors = {
   blockBlue: "#dceaff",
   blockRed: "#ffd8d8",
 
-  // ==================================================
-  // TECNOLOGIAS
-  // ==================================================
 
   techReact: "#149eca",
   techTypescript: "#3178c6",
@@ -330,9 +324,6 @@ export const Colors = {
   techCss: "#1572b6",
   techJavascript: "#d9a300",
 
-  // ==================================================
-  // ELEMENTOS DECORATIVOS
-  // ==================================================
 
   browserDot: "#d8d8d8",
   decorationBlue: "#1366c4",
@@ -340,9 +331,6 @@ export const Colors = {
   decorationYellow: "#f7b534",
   decorationPurple: "#8255c7",
 
-  // ==================================================
-  // CORES DE PAPEL / OUTRAS TELAS
-  // ==================================================
 
   paperSheet: "#f4efe2",
   paperModal: "#fffdf6",
@@ -352,16 +340,10 @@ export const Colors = {
   paperMuted: "#5c6979",
   paperClip: "#8a93a1",
 
-  // ==================================================
-  // RESULTADOS
-  // ==================================================
 
   resultsClipboardLight: "#b98b56",
   resultsClipboardDark: "#9b6f40",
 
-  // ==================================================
-  // SOMBRAS - REACT NATIVE
-  // ==================================================
 
   shadow: {
     xs: {

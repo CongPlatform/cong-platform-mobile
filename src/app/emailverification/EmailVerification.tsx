@@ -1,6 +1,6 @@
 import { Colors } from "@/constants/Colors";
 import { Fonts } from "@/constants/Fonts";
-import MaterialIcons from "@react-native-vector-icons/material-icons";
+import MaterialIcons from "@/components/ui/CongIcon";
 import { router, useLocalSearchParams } from "expo-router";
 import {
   Image,
@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 
+// Confirmação do e-mail após o cadastro.
 export default function EmailVerification() {
   const params = useLocalSearchParams<{
     email?: string | string[];
@@ -103,33 +104,26 @@ export default function EmailVerification() {
   );
 }
 
-// =========================================================
-// ESTILOS
-// =========================================================
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.paper,
   },
-
   container: {
     flex: 1,
     justifyContent: "center",
     paddingHorizontal: 24,
     paddingVertical: 32,
   },
-
   content: {
     alignItems: "center",
   },
-
   mascot: {
     width: 105,
     height: 105,
     marginBottom: 22,
   },
-
   iconContainer: {
     width: 72,
     height: 72,
@@ -139,11 +133,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary50,
     marginBottom: 22,
   },
-
   icon: {
     color: Colors.primary,
   },
-
   title: {
     fontFamily: Fonts.bodyBold,
     fontSize: 28,
@@ -152,7 +144,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: 12,
   },
-
   description: {
     fontFamily: Fonts.body,
     fontSize: 15,
@@ -160,7 +151,6 @@ const styles = StyleSheet.create({
     color: Colors.slate600,
     textAlign: "center",
   },
-
   email: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: 15,
@@ -169,7 +159,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 3,
   },
-
   instructions: {
     fontFamily: Fonts.body,
     fontSize: 15,
@@ -179,7 +168,6 @@ const styles = StyleSheet.create({
     marginTop: 18,
     maxWidth: 340,
   },
-
   loginButton: {
     width: "100%",
     minHeight: 54,
@@ -192,21 +180,17 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 20,
   },
-
   loginButtonPressed: {
     opacity: 0.88,
   },
-
   loginButtonText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: 16,
     color: Colors.white,
   },
-
   buttonIcon: {
     color: Colors.white,
   },
-
   helpRow: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -214,12 +198,10 @@ const styles = StyleSheet.create({
     marginTop: 24,
     paddingHorizontal: 8,
   },
-
   helpIcon: {
     color: Colors.slate500,
     marginTop: 1,
   },
-
   helpText: {
     flex: 1,
     fontFamily: Fonts.body,

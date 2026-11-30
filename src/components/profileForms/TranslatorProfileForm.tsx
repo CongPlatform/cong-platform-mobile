@@ -5,7 +5,7 @@ import {
   ACCESSIBILITY_SKILL_OPTIONS,
   LANGUAGE_OPTIONS,
 } from "@/data/profileCatalog";
-import { MaterialIcons } from "@react-native-vector-icons/material-icons";
+import MaterialIcons from "@/components/ui/CongIcon";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -16,9 +16,6 @@ import {
 
 import SelectionModal from "./shared/SelectionModal";
 
-// =========================================================
-// TIPOS
-// =========================================================
 
 export type TranslatorProfileFormData = {
   languages: string[];
@@ -48,9 +45,6 @@ interface TranslatorProfileFormProps {
   ) => void | Promise<void>;
 }
 
-// =========================================================
-// ÍCONES DE ACESSIBILIDADE
-// =========================================================
 
 type MaterialIconName =
   | "back-hand"
@@ -70,9 +64,6 @@ const ACCESSIBILITY_ICONS: Record<
   "plain-language": "menu-book",
 };
 
-// =========================================================
-// CÓDIGO DO IDIOMA
-// =========================================================
 
 function languageCode(language: string): string {
   return (
@@ -83,10 +74,8 @@ function languageCode(language: string): string {
   );
 }
 
-// =========================================================
-// COMPONENTE
-// =========================================================
 
+// Idiomas e habilidades do perfil de tradução.
 export default function TranslatorProfileForm(
   props: TranslatorProfileFormProps,
 ) {
@@ -95,9 +84,6 @@ export default function TranslatorProfileForm(
 
   const [error, setError] = useState("");
 
-  // =======================================================
-  // ACESSIBILIDADE
-  // =======================================================
 
   function toggleSkill(skill: string) {
     const selected =
@@ -106,20 +92,17 @@ export default function TranslatorProfileForm(
     props.onAccessibilitySkillsChange(
       selected
         ? props.accessibilitySkills.filter(
-            (item) => item !== skill,
-          )
+          (item) => item !== skill,
+        )
         : [
-            ...props.accessibilitySkills,
-            skill,
-          ],
+          ...props.accessibilitySkills,
+          skill,
+        ],
     );
 
     setError("");
   }
 
-  // =======================================================
-  // REMOVER IDIOMA
-  // =======================================================
 
   function removeLanguage(language: string) {
     props.onLanguagesChange(
@@ -131,10 +114,8 @@ export default function TranslatorProfileForm(
     setError("");
   }
 
-  // =======================================================
-  // SALVAR
-  // =======================================================
 
+  // Salva os idiomas e conhecimentos informados.
   async function submit() {
     if (
       props.languages.length === 0 &&
@@ -160,9 +141,6 @@ export default function TranslatorProfileForm(
   return (
     <>
       <View style={styles.form}>
-        {/* =================================================
-            CABEÇALHO
-        ================================================= */}
 
         <View style={styles.header}>
           <Text style={styles.eyebrow}>
@@ -179,9 +157,6 @@ export default function TranslatorProfileForm(
           </Text>
         </View>
 
-        {/* =================================================
-            RECURSOS DE ACESSIBILIDADE
-        ================================================= */}
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
@@ -206,7 +181,7 @@ export default function TranslatorProfileForm(
                       styles.accessibilityOption,
 
                       selected &&
-                        styles.accessibilityOptionSelected,
+                      styles.accessibilityOptionSelected,
 
                       pressed && styles.pressed,
                     ]}
@@ -223,7 +198,7 @@ export default function TranslatorProfileForm(
                         styles.accessibilityIcon,
 
                         selected &&
-                          styles.accessibilityIconSelected,
+                        styles.accessibilityIconSelected,
                       ]}
                     >
                       <MaterialIcons
@@ -242,7 +217,7 @@ export default function TranslatorProfileForm(
                         styles.accessibilityText,
 
                         selected &&
-                          styles.accessibilityTextSelected,
+                        styles.accessibilityTextSelected,
                       ]}
                     >
                       {option.label}
@@ -254,9 +229,6 @@ export default function TranslatorProfileForm(
           </View>
         </View>
 
-        {/* =================================================
-            IDIOMAS
-        ================================================= */}
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
@@ -334,9 +306,6 @@ export default function TranslatorProfileForm(
           </Pressable>
         </View>
 
-        {/* =================================================
-            ERRO
-        ================================================= */}
 
         {error ? (
           <View style={styles.error}>
@@ -352,9 +321,6 @@ export default function TranslatorProfileForm(
           </View>
         ) : null}
 
-        {/* =================================================
-            SALVAR
-        ================================================= */}
 
         <View style={styles.footer}>
           <Pressable
@@ -362,11 +328,11 @@ export default function TranslatorProfileForm(
               styles.submitButton,
 
               pressed &&
-                !props.saving &&
-                styles.submitButtonPressed,
+              !props.saving &&
+              styles.submitButtonPressed,
 
               props.saving &&
-                styles.submitButtonDisabled,
+              styles.submitButtonDisabled,
             ]}
             disabled={props.saving}
             onPress={() => void submit()}
@@ -383,17 +349,14 @@ export default function TranslatorProfileForm(
               {props.saving
                 ? "Salvando..."
                 : props.submitLabel ??
-                  (props.completed
-                    ? "Salvar alterações"
-                    : "Salvar e continuar")}
+                (props.completed
+                  ? "Salvar alterações"
+                  : "Salvar e continuar")}
             </Text>
           </Pressable>
         </View>
       </View>
 
-      {/* ===================================================
-          MODAL DE IDIOMAS
-      =================================================== */}
 
       <SelectionModal
         open={languagesOpen}
@@ -416,303 +379,185 @@ export default function TranslatorProfileForm(
   );
 }
 const styles = StyleSheet.create({
-  // =========================================================
-  // FORMULÁRIO
-  // =========================================================
-
   form: {
     width: "100%",
   },
-
-  // =========================================================
-  // CABEÇALHO
-  // =========================================================
-
   header: {
     marginBottom: 28,
   },
-
   eyebrow: {
     marginBottom: 6,
-
     color: Colors.primary,
-
     fontFamily: Fonts.bodyExtraBold,
     fontSize: 11,
     letterSpacing: 1.1,
-
     textTransform: "uppercase",
   },
-
   title: {
     color: Colors.inkStrong,
-
     fontFamily: Fonts.brand,
     fontSize: 28,
     lineHeight: 36,
   },
-
   description: {
     marginTop: 6,
-
     color: Colors.muted,
-
     fontFamily: Fonts.body,
     fontSize: 14,
     lineHeight: 21,
   },
-
-  // =========================================================
-  // SEÇÕES
-  // =========================================================
-
   section: {
     marginBottom: 24,
   },
-
   sectionTitle: {
     marginBottom: 10,
-
     color: Colors.inkStrong,
-
     fontFamily: Fonts.bodyBold,
     fontSize: 14,
     lineHeight: 20,
   },
-
-  // =========================================================
-  // ACESSIBILIDADE
-  // =========================================================
-
   accessibilityList: {
     gap: 9,
   },
-
   accessibilityOption: {
     minHeight: 54,
-
     paddingHorizontal: 12,
     paddingVertical: 9,
-
     flexDirection: "row",
     alignItems: "center",
-
     gap: 11,
-
     borderWidth: 1,
     borderColor: Colors.slate300,
     borderRadius: 12,
-
     backgroundColor: Colors.white,
   },
-
   accessibilityOptionSelected: {
     borderColor: Colors.primary,
     backgroundColor: Colors.primary50,
   },
-
   accessibilityIcon: {
     width: 36,
     height: 36,
-
     alignItems: "center",
     justifyContent: "center",
-
     borderRadius: 10,
-
     backgroundColor: Colors.slate50,
   },
-
   accessibilityIconSelected: {
     backgroundColor: Colors.primary100,
   },
-
   accessibilityText: {
     flex: 1,
-
     color: Colors.ink,
-
     fontFamily: Fonts.bodySemiBold,
     fontSize: 13,
   },
-
   accessibilityTextSelected: {
     color: Colors.primaryDark,
   },
-
-  // =========================================================
-  // IDIOMAS
-  // =========================================================
-
   languageList: {
     marginBottom: 10,
-
     gap: 8,
   },
-
   languageItem: {
     minHeight: 48,
-
     paddingHorizontal: 10,
     paddingVertical: 7,
-
     flexDirection: "row",
     alignItems: "center",
-
     gap: 10,
-
     borderWidth: 1,
     borderColor: Colors.slate300,
     borderRadius: 11,
-
     backgroundColor: Colors.white,
   },
-
   languageCode: {
     minWidth: 38,
     height: 30,
-
     paddingHorizontal: 7,
-
     alignItems: "center",
     justifyContent: "center",
-
     borderRadius: 8,
-
     backgroundColor: Colors.primary50,
   },
-
   languageCodeText: {
     color: Colors.primaryDark,
-
     fontFamily: Fonts.bodyExtraBold,
     fontSize: 11,
   },
-
   languageName: {
     flex: 1,
-
     color: Colors.ink,
-
     fontFamily: Fonts.bodySemiBold,
     fontSize: 13,
   },
-
   languageRemoveButton: {
     width: 32,
     height: 32,
-
     alignItems: "center",
     justifyContent: "center",
-
     borderRadius: 999,
   },
-
-  // =========================================================
-  // ADICIONAR
-  // =========================================================
-
   addButton: {
     minHeight: 44,
-
     alignSelf: "flex-start",
-
     paddingHorizontal: 14,
-
     flexDirection: "row",
     alignItems: "center",
-
     gap: 7,
-
     borderWidth: 1,
     borderColor: Colors.primary200,
     borderRadius: 11,
-
     backgroundColor: Colors.primary50,
   },
-
   addButtonText: {
     color: Colors.primaryDark,
-
     fontFamily: Fonts.bodyBold,
     fontSize: 13,
   },
-
-  // =========================================================
-  // ERRO
-  // =========================================================
-
   error: {
     marginBottom: 18,
-
     paddingHorizontal: 12,
     paddingVertical: 10,
-
     flexDirection: "row",
     alignItems: "center",
-
     gap: 8,
-
     borderWidth: 1,
     borderColor: Colors.danger,
     borderRadius: 10,
   },
-
   errorText: {
     flex: 1,
-
     color: Colors.dangerDark,
-
     fontFamily: Fonts.bodyMedium,
     fontSize: 13,
     lineHeight: 18,
   },
-
-  // =========================================================
-  // FOOTER
-  // =========================================================
-
   footer: {
     marginTop: 4,
-
     alignItems: "flex-end",
   },
-
   submitButton: {
     minHeight: 50,
-
     paddingHorizontal: 22,
-
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-
     gap: 8,
-
     borderRadius: 11,
-
     backgroundColor: Colors.primary,
   },
-
   submitButtonPressed: {
     opacity: 0.82,
   },
-
   submitButtonDisabled: {
     opacity: 0.55,
   },
-
   submitButtonText: {
     color: Colors.white,
-
     fontFamily: Fonts.bodyExtraBold,
     fontSize: 14,
   },
-
-  // =========================================================
-  // INTERAÇÃO
-  // =========================================================
-
   pressed: {
     opacity: 0.72,
   },
